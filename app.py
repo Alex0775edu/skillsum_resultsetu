@@ -145,11 +145,22 @@ class DirectProcessStartRequest(BaseModel):
 # --- Helpers ---
 
 def _client_ip(request: Request) -> str:
+    """Identify the caller for rate limiting.
+
+    ``x-real-ip`` is written by the edge/proxy and overwrites anything the
+    client sent, so it is trusted first. For ``x-forwarded-for`` only the
+    *last* entry is used: a proxy appends the address it saw, while anything to
+    the left of it can be typed by the caller. Reading the first entry (as an
+    earlier version did) let a client rotate a fake address and skip the limit.
+    """
+    real_ip = (request.headers.get("x-real-ip") or "").strip()
+    if real_ip:
+        return real_ip
     forwarded = request.headers.get("x-forwarded-for", "")
     if forwarded:
-        first = forwarded.split(",")[0].strip()
-        if first:
-            return first
+        last = forwarded.split(",")[-1].strip()
+        if last:
+            return last
     return request.client.host if request.client else "unknown"
 
 

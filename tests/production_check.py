@@ -220,6 +220,19 @@ def main():
                              files={"file": ("old.xls", b"\x00" * 600, "application/vnd.ms-excel")})
     check("fake .xls rejected", fake_xls.status_code == 400, fake_xls.text[:100])
 
+    # --- rate limiting cannot be dodged with a forged forwarding header ---
+    spoof_codes = []
+    for i in range(20):
+        spoof_codes.append(requests.post(
+            f"{base}/api/process/start_direct",
+            json=payload(f"6{i}", 1),
+            headers={"X-Forwarded-For": f"198.51.100.{i}", "X-Real-IP": "203.0.113.77"},
+            timeout=30,
+        ).status_code)
+    check("forged X-Forwarded-For does not reset the limit",
+          spoof_codes.count(429) >= 5,
+          f"codes={ {c: spoof_codes.count(c) for c in set(spoof_codes)} }")
+
     # --- rate limiting ---
     codes = []
     for i in range(18):
