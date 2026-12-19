@@ -477,8 +477,8 @@ class BatchProcessor:
 _processor_instance: Optional[BatchProcessor] = None
 
 
-def get_batch_processor() -> BatchProcessor:
+def get_batch_processor(storage_dir: Optional[str] = None) -> BatchProcessor:
     global _processor_instance
     if _processor_instance is None:
-        _processor_instance = BatchProcessor()
+        _processor_instance = BatchProcessor(storage_dir) if storage_dir else BatchProcessor()
     return _processor_instance

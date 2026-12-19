@@ -514,7 +514,7 @@ class ResultExporter:
 
             elements.append(Paragraph("<b>SKILLSUM RESULTSETU &bull; ACADEMIC REPORT</b>", title_style))
             elements.append(Paragraph("PROVISIONAL PERFORMANCE SUMMARY (NOT AN OFFICIAL UNIVERSITY MARKSHEET)", disclaimer_style))
-            elements.append(Paragraph("<font size=7 color='#75685E'>Developed by SkillSum Innovations &bull; Founded by Aditya Rajak</font>", sub_style))
+            elements.append(Paragraph("<font size=7 color='#75685E'>Developed by SkillSum Innovations &bull; Founded by Aditya Kumar</font>", sub_style))
             elements.append(Spacer(1, 10))
 
             # Student Metadata Table

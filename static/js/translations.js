@@ -1,5 +1,5 @@
 // SkillSum ResultSetu - Bilingual Translation Dictionary (English + Hindi)
-// Company: SkillSum Innovations | Founder: Aditya Rajak
+// Company: SkillSum Innovations | Founder: Aditya Kumar
 
 const TRANSLATIONS = {
   en: {
@@ -17,7 +17,7 @@ const TRANSLATIONS = {
     brand_presents: "SkillSum Innovations presents",
     brand_product: "SkillSum ResultSetu",
     brand_developed_by: "Developed by SkillSum Innovations",
-    brand_founder: "Founded by Aditya Rajak",
+    brand_founder: "Founded by Aditya Kumar",
 
     // Hero
     hero_badge: "✓ 100% Free & Open Source • MIT License",

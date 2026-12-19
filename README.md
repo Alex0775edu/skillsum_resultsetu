@@ -8,7 +8,7 @@
 [![Design: Brown & Cream](https://img.shields.io/badge/Design-Brown%20%26%20Cream-654321.svg)]()
 [![Status: Production Ready](https://img.shields.io/badge/Status-Production%20Ready-success.svg)]()
 
-**SkillSum ResultSetu** is an independent, free, and open-source academic result processing platform developed by **SkillSum Innovations**, founded by **Aditya Rajak**. It converts tedious manual marksheet queries into an automated bulk extraction pipeline for colleges, polytechnics, department heads, and educational administrators.
+**SkillSum ResultSetu** is an independent, free, and open-source academic result processing platform developed by **SkillSum Innovations**, founded by **Aditya Kumar**. It converts tedious manual marksheet queries into an automated bulk extraction pipeline for colleges, polytechnics, department heads, and educational administrators.
 
 Official Website: [https://skillsum.in/](https://skillsum.in/)
 
@@ -17,7 +17,7 @@ Official Website: [https://skillsum.in/](https://skillsum.in/)
 ## 🌟 Key Highlights
 
 - **100% Free & Open Source**: MIT Licensed with no subscriptions, paid APIs, user registration, accounts, or payment gates.
-- **Dual Branding**: Developed by **SkillSum Innovations**, founded by **Aditya Rajak**.
+- **Dual Branding**: Developed by **SkillSum Innovations**, founded by **Aditya Kumar**.
 - **Brown & Cream Design System**: Clean, premium, accessible visual identity (`#654321` Primary Brown, `#3E2723` Dark Brown, `#F8F1E5` Cream).
 - **Dedicated 8-Step User Guide**: Complete workflow guide with troubleshooting and interactive FAQs for students and faculty.
 - **Privacy-First Architecture**: Excel student spreadsheets are parsed locally inside the client browser. No persistent database of student records is maintained.

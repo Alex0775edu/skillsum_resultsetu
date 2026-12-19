@@ -5,6 +5,7 @@ file exports, and branding/privacy compliance.
 """
 import os
 import io
+import tempfile
 import uuid
 from typing import Dict, Any, List, Optional
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, BackgroundTasks, Request
@@ -46,11 +47,32 @@ UPLOAD_CACHE: Dict[str, Dict[str, Any]] = {}
 
 # Ensure directories exist
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
-STORAGE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "temp_storage")
 os.makedirs(STATIC_DIR, exist_ok=True)
+
+
+def _resolve_storage_root() -> str:
+    """Return the first writable directory between the project folder and the
+    system temp dir. Serverless hosts (Vercel, AWS Lambda) mount the deployment
+    read-only, so only /tmp can hold runtime files there."""
+    project_dir = os.path.dirname(os.path.abspath(__file__))
+    temp_dir = tempfile.gettempdir()
+    preferred = [temp_dir, project_dir] if os.environ.get("VERCEL") else [project_dir, temp_dir]
+    for base in preferred:
+        try:
+            probe = os.path.join(base, ".resultsetu_write_probe")
+            with open(probe, "w", encoding="utf-8") as handle:
+                handle.write("ok")
+            os.remove(probe)
+            return base
+        except OSError:
+            continue
+    return temp_dir
+
+
+STORAGE_DIR = os.path.join(_resolve_storage_root(), "temp_storage")
 os.makedirs(STORAGE_DIR, exist_ok=True)
 
-processor = get_batch_processor()
+processor = get_batch_processor(STORAGE_DIR)
 registry = get_registry()
 
 
