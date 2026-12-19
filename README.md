@@ -10,6 +10,7 @@
 
 **SkillSum ResultSetu** is an independent, free, and open-source academic result processing platform developed by **SkillSum Innovations**, founded by **Aditya Kumar**. It converts tedious manual marksheet queries into an automated bulk extraction pipeline for colleges, polytechnics, department heads, and educational administrators.
 
+**Live app:** <https://skillsumresultsetu.vercel.app/>
 Official Website: [https://skillsum.in/](https://skillsum.in/)
 
 ---
@@ -201,13 +202,12 @@ Register your connector in `connectors/registry.py`.
 
 A [`vercel.json`](vercel.json) configuration is included for deploying the API routes and static frontend to Vercel Serverless Functions.
 
-### Important Architectural Notice on Serverless Deployment
-- **Client-Side Parsing & Static Web UI**: Runs on Vercel with zero cold-start delay.
-- **REST API Endpoints**: Validation, column mapping, configuration, and sample template downloads execute as standard Vercel serverless functions.
-- **Selenium / Headless Chrome Processing**:
-  - Vercel Serverless Functions run in lightweight AWS Lambda containers with standard execution timeouts (10 seconds on Hobby, up to 60 seconds on Pro) and **do not** include a pre-installed Google Chrome or ChromeDriver binary by default.
-  - **Recommended Production Deployment for Heavy Scraping**: Run the backend processing engine on a long-running container or virtual server (e.g. Docker, Railway, Render, Fly.io, or AWS EC2) where Google Chrome is installed, or point Selenium to a remote WebDriver service (e.g. Browserless).
-  - *The project preserves its full Selenium engine and does not degrade functionality with mock data.*
+### Serverless behaviour
+- **Client-side parsing and the web UI** run on the static edge with no cold start.
+- **REST endpoints** (validation, column mapping, config, sample template) run as standard serverless functions.
+- **Runtime files** go to the platform temp directory (`/tmp`) because the deployment filesystem is read-only. Locally the project keeps its own `temp_storage/` folder.
+- **Job progress**: serverless hosts freeze background threads once a response is sent, so each status poll also advances the running job by a couple of records. The same code path runs unchanged on a normal server, where the worker thread does the work on its own.
+- **Portal scraping needs a browser.** Vercel's Python runtime has no Chrome or ChromeDriver, so the BTEUP connector cannot run there; the built-in demo portal works fully. For live scraping, run the app on a long-running container or VM (Docker, Railway, Render, Fly.io, EC2) with Chrome installed, or point Selenium at a remote WebDriver service such as Browserless.
 
 ---
 
@@ -215,5 +215,5 @@ A [`vercel.json`](vercel.json) configuration is included for deploying the API r
 
 - **License**: Released under the [MIT License](LICENSE).
 - **Ownership**: Independent open-source project by **SkillSum Innovations**.
-- **Support**: For inquiries, contact `[SUPPORT_EMAIL_PLACEHOLDER]`.
+- **Support**: For inquiries, contact aaditya0775@gmail.com.
 - **Disclaimer**: This is an independent utility not affiliated with, endorsed by, or an official product of any university, college, or examination board.

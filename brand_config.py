@@ -15,7 +15,7 @@ FOUNDER_NAME = "Aditya Kumar"
 COMPANY_URL = "https://skillsum.in/"
 POSITIONING = "An independent, free and open-source academic result processing utility."
 LICENSE_NAME = "MIT License"
-SUPPORT_EMAIL = "[SUPPORT_EMAIL_PLACEHOLDER]"  # Clearly marked placeholder as instructed
+SUPPORT_EMAIL = "aaditya0775@gmail.com"
 REPO_URL = "https://github.com/Alex0775edu/skillsum_resultsetu"
 VERSION = "2.1.0"
 

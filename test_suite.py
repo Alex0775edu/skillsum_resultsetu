@@ -267,7 +267,7 @@ class TestResultProcessor(unittest.TestCase):
         self.assertEqual(data["company_url"], "https://skillsum.in/")
         self.assertEqual(data["project_name"], "SkillSum ResultSetu")
         self.assertEqual(data["project_slug"], "skillsum-resultsetu")
-        self.assertEqual(data["support_email"], "[SUPPORT_EMAIL_PLACEHOLDER]")
+        self.assertEqual(data["support_email"], "aaditya0775@gmail.com")
         self.assertEqual(data["analytics_enabled"], False)
 
     def test_08_file_size_limit_rejection(self):

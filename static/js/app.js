@@ -249,7 +249,7 @@ document.addEventListener("DOMContentLoaded", () => {
           el.textContent = brandConfig.tagline || "Simplify bulk academic result processing.";
         });
         document.querySelectorAll(".brand-text-support").forEach(el => {
-          el.textContent = brandConfig.support_email || "[SUPPORT_EMAIL_PLACEHOLDER]";
+          el.textContent = brandConfig.support_email || "aaditya0775@gmail.com";
         });
       }
     } catch (e) {
