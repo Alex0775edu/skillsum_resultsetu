@@ -302,8 +302,7 @@ class BatchProcessor:
             return False
 
         def _retry_worker():
-            with job.lock:
-                _retry_body()
+            _retry_body()
 
         def _retry_body():
             job.status = "running"
@@ -364,8 +363,7 @@ class BatchProcessor:
         ]
 
         def _retry_all_worker():
-            with job.lock:
-                _retry_all_body()
+            _retry_all_body()
 
         def _retry_all_body():
             job.status = "running"
@@ -418,17 +416,12 @@ class BatchProcessor:
         return True
 
     def _run_job_worker(self, job: ProcessingJob) -> None:
-        """Run the worker under the job lock so a status poll can never advance
-        the same job in parallel with this thread."""
-        if not job.lock.acquire(blocking=False):
-            return
-        try:
-            self._run_job_worker_locked(job)
-        finally:
-            job.lock.release()
+        """Main bulk processing loop with privacy-safe activity logging.
 
-    def _run_job_worker_locked(self, job: ProcessingJob) -> None:
-        """Main bulk processing loop with privacy-safe activity logging."""
+        Work is claimed record by record under a short lock instead of holding
+        the lock for the whole job: on serverless hosts the worker thread can be
+        frozen mid-run, and a poll must still be able to take the job forward.
+        """
         job.status = "running"
         job.start_time = time.time()
         job.add_log(f"Bulk processing started. Total student records: {job.total}")
@@ -491,22 +484,27 @@ class BatchProcessor:
                 if os.path.exists(gen_pdf):
                     res.pdf_path = gen_pdf
 
-            job.results[enrollment] = res
-            job.processed += 1
+            with job.lock:
+                job.results[enrollment] = res
+                job.processed += 1
+                if res.status in ("Success", "Cached"):
+                    job.successful += 1
+                elif res.status == "Skipped":
+                    job.skipped += 1
+                else:
+                    job.failed += 1
 
             if res.status in ("Success", "Cached"):
-                job.successful += 1
                 job.add_log(f"Record [{index}/{job.total}] extracted successfully")
             elif res.status == "Skipped":
-                job.skipped += 1
                 job.add_log(f"Record [{index}/{job.total}] skipped: {res.error_message}")
             else:
-                job.failed += 1
                 job.add_log(f"Record [{index}/{job.total}] failed: {res.error_message}")
 
         except Exception as ex:
-            job.processed += 1
-            job.failed += 1
+            with job.lock:
+                job.processed += 1
+                job.failed += 1
             err_res = StudentResult(
                 enrollment=enrollment,
                 student_name=student.get("name", ""),
@@ -523,7 +521,7 @@ class BatchProcessor:
         """Process students from job.next_index onwards, optionally in bounded slices."""
         started = time.time()
         handled = 0
-        while job.next_index < len(job.students):
+        while True:
             if job.is_cancelled:
                 job.add_log("Processing cancelled by user request.")
                 job.status = "cancelled"
@@ -539,9 +537,15 @@ class BatchProcessor:
                 return
             if time_budget is not None and handled and (time.time() - started) >= time_budget:
                 return
-            student = job.students[job.next_index]
-            self._process_one(job, job.next_index + 1, student, connector)
-            job.next_index += 1
+            # Claim the next record atomically so a poll and a worker can never
+            # process the same student twice.
+            with job.lock:
+                if job.next_index >= len(job.students):
+                    return
+                index = job.next_index
+                job.next_index += 1
+            student = job.students[index]
+            self._process_one(job, index + 1, student, connector)
             handled += 1
             # Polite delay between requests to respect university servers
             time.sleep(0.2)
@@ -586,14 +590,7 @@ class BatchProcessor:
             job.last_progress_at = 0
         if (time.time() - job.last_progress_at) < 3.0:
             return job
-        # One pump at a time per job: two concurrent polls must never process
-        # the same record twice or race on the counters.
-        if not job.lock.acquire(blocking=False):
-            return job
-        try:
-            return self._pump_locked(job)
-        finally:
-            job.lock.release()
+        return self._pump_locked(job)
 
     def _pump_locked(self, job: ProcessingJob) -> Optional[ProcessingJob]:
         if job.status != "running" or (time.time() - job.last_progress_at) < 3.0:
