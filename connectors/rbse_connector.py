@@ -127,10 +127,13 @@ class RBSEConnector(BaseConnector):
         "no date of birth or captcha is required."
     )
 
-    server_side = False
+    server_side = True
+    # Queries do reach the RBSE server from our Mumbai region, but parsing of a
+    # real result page is still unverified: that needs a real roll number, which
+    # we have not been given permission to use.
     server_side_note = (
-        "RBSE's server does not answer requests from this hosting network. "
-        "Open rajeduboard.rajasthan.gov.in in your own browser for this board."
+        "Server-side query works from our Mumbai region. Parsing of an actual "
+        "result page is not verified yet, because that needs a real roll number."
     )
 
     required_fields = [
