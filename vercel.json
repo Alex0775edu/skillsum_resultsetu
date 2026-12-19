@@ -23,5 +23,8 @@
       "src": "/(.*)",
       "dest": "app.py"
     }
+  ],
+  "regions": [
+    "bom1"
   ]
 }
