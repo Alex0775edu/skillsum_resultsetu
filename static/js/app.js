@@ -583,7 +583,7 @@ document.addEventListener("DOMContentLoaded", () => {
       include_percentage: document.getElementById("optPercentage").checked,
       include_status: document.getElementById("optStatus").checked,
       download_pdf: document.getElementById("optPdf").checked,
-      force_download: document.getElementById("optForceDownload").checked,
+      force_download: document.getElementById("optForce").checked,
     };
 
     btnStartBulk.disabled = true;
