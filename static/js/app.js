@@ -85,16 +85,16 @@ document.addEventListener("DOMContentLoaded", () => {
   const metricFailed = document.getElementById("metricFailed");
   const metricSkipped = document.getElementById("metricSkipped");
 
-  const logTerminal = document.getElementById("logTerminal");
-  const liveResultsBody = document.getElementById("liveResultsBody");
-  const btnRetryFailed = document.getElementById("btnRetryFailed");
+  const logTerminal = document.getElementById("terminalLogs");
+  const liveResultsBody = document.getElementById("streamTableBody");
+  const btnRetryFailed = document.getElementById("btnRetryAllFailed");
 
   // Export Download Links
   const btnDownloadConsolidated = document.getElementById("btnDownloadConsolidated");
-  const btnDownloadSubjectWise = document.getElementById("btnDownloadSubjectWise");
-  const btnDownloadMarksheetsZip = document.getElementById("btnDownloadMarksheetsZip");
-  const btnDownloadCompleteZip = document.getElementById("btnDownloadCompleteZip");
-  const btnResetApp = document.getElementById("btnResetApp");
+  const btnDownloadSubjectWise = document.getElementById("btnDownloadSubject");
+  const btnDownloadMarksheetsZip = document.getElementById("btnDownloadMarksheets");
+  const btnDownloadCompleteZip = document.getElementById("btnDownloadComplete");
+  const btnResetApp = document.getElementById("btnResetJob");
 
   // Consent Modal Elements
   const consentModal = document.getElementById("consentModal");
