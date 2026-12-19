@@ -27,6 +27,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import requests
 
+from .http_client import request_with_guard, BlockedRedirect
+
 from .base import BaseConnector, StudentResult, SubjectMarks
 
 USER_AGENT = (
@@ -417,7 +419,7 @@ class BTEUPConnector(BaseConnector):
                     self._throttle()
                     session = requests.Session()
                     session.headers.update(headers)
-                    page = session.get(target_url, timeout=REQUEST_TIMEOUT)
+                    page = request_with_guard(session, "GET", target_url, self.id, timeout=REQUEST_TIMEOUT)
                     if page.status_code >= 400:
                         last_error = f"Portal returned HTTP {page.status_code}."
                         if page.status_code < 500:
@@ -433,8 +435,8 @@ class BTEUPConnector(BaseConnector):
                         "btnSave": "Show Result",
                     }
                     payload.update(self._hidden_fields(page.text))
-                    posted = session.post(
-                        target_url,
+                    posted = request_with_guard(
+                        session, "POST", target_url, self.id,
                         data=payload,
                         timeout=REQUEST_TIMEOUT,
                         headers={"Referer": target_url,

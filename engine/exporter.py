@@ -6,6 +6,7 @@ Includes Spreadsheet Formula Injection Protection and Academic Analytics Sheets.
 import json
 import os
 import zipfile
+from xml.sax.saxutils import escape as xml_escape
 from typing import List, Dict, Any, Optional
 
 import openpyxl
@@ -47,6 +48,9 @@ class ResultExporter:
         Prepends a single quote if text starts with formula triggers: =, +, -, @, \\t, \\r
         """
         if isinstance(val, str) and val:
+            # OWASP recommends escaping every leading -, +, =, @, tab or CR.
+            # Excel hides the leading apostrophe, so a placeholder like "-"
+            # still reads as "-" in the sheet while being stored as text.
             if val[0] in ('=', '+', '-', '@', '\t', '\r'):
                 return "'" + val
         return val
@@ -517,12 +521,17 @@ class ResultExporter:
             elements.append(Paragraph("<font size=7 color='#75685E'>Developed by SkillSum Innovations &bull; Founded by Aditya Kumar</font>", sub_style))
             elements.append(Spacer(1, 10))
 
-            # Student Metadata Table
+            # Student Metadata Table. Every value is XML-escaped: a name or an
+            # institute containing "&" or "<" would otherwise break the layout
+            # (or inject markup into the PDF).
+            def e(value: Any) -> str:
+                return xml_escape(str(value if value not in (None, "") else "N/A"))
+
             meta_data = [
-                [f"<b>Enrollment No:</b> {result.enrollment}", f"<b>Roll No:</b> {result.roll_number or result.enrollment}"],
-                [f"<b>Student Name:</b> {result.student_name or 'N/A'}", f"<b>Father's Name:</b> {result.father_name or 'N/A'}"],
-                [f"<b>Branch:</b> {result.branch or 'General'}", f"<b>Semester:</b> {result.semester or 'N/A'}"],
-                [f"<b>Institute:</b> {result.institute or 'N/A'}", f"<b>Session:</b> {result.exam_session or 'N/A'}"],
+                [f"<b>Enrollment No:</b> {e(result.enrollment)}", f"<b>Roll No:</b> {e(result.roll_number or result.enrollment)}"],
+                [f"<b>Student Name:</b> {e(result.student_name)}", f"<b>Father's Name:</b> {e(result.father_name)}"],
+                [f"<b>Branch:</b> {e(result.branch or 'General')}", f"<b>Semester:</b> {e(result.semester)}"],
+                [f"<b>Institute:</b> {e(result.institute)}", f"<b>Session:</b> {e(result.exam_session)}"],
             ]
             meta_table = Table(
                 [[Paragraph(cell, styles['Normal']) for cell in row] for row in meta_data],
@@ -543,8 +552,8 @@ class ResultExporter:
                 rows = [headers]
                 for s in result.subjects:
                     rows.append([
-                        s.code or "-",
-                        s.name or "-",
+                        xml_escape(str(s.code or "-")),
+                        xml_escape(str(s.name or "-")),
                         str(int(s.theory_max)) if s.theory_max is not None else "-",
                         str(s.theory_obtained) if s.theory_obtained is not None else "-",
                         str(int(s.practical_max)) if s.practical_max is not None else "-",
@@ -571,11 +580,11 @@ class ResultExporter:
             summary_data = [
                 ["Grand Total", f"{result.total_obtained} / {result.total_max}" if result.total_max else (str(result.total_obtained) or "N/A")],
                 ["Overall Percentage", f"{result.overall_percentage}%" if result.overall_percentage is not None else "N/A"],
-                ["Evaluation Status", result.result_status or "N/A"],
-                ["Division", result.division or "N/A"],
+                ["Evaluation Status", xml_escape(str(result.result_status or "N/A"))],
+                ["Division", xml_escape(str(result.division or "N/A"))],
             ]
             if result.verification_flags:
-                summary_data.append(["Integrity Notices", "; ".join(result.verification_flags)])
+                summary_data.append(["Integrity Notices", xml_escape("; ".join(result.verification_flags))])
 
             sum_table = Table(summary_data, colWidths=[180, 360])
             sum_table.setStyle(TableStyle([

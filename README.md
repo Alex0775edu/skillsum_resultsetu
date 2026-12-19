@@ -46,7 +46,8 @@ skillsum-resultsetu/
 │   ├── analytics.py         # Academic rankings (1224), statistics, ResultVerifier
 │   ├── excel_parser.py      # Column auto-detect (.xlsx/.xls) & deduplication
 │   ├── exporter.py          # Dynamic OpenPyXL & zipfile exporters (Formula-safe)
-│   ├── processor.py         # Threaded worker with 30-min TTL cleaner & cancel
+│   ├── jobstore.py          # Durable job state: memory / file / Upstash REST
+│   ├── processor.py         # Resumable job runner, retry queue, 30-min retention
 │   └── security.py          # SSRF protection, path traversal sanitization
 ├── static/                  # Responsive web frontend (Brown & Cream Theme)
 │   ├── css/style.css        # Responsive, accessible Brown & Cream design system
@@ -66,7 +67,8 @@ skillsum-resultsetu/
 ├── vercel.json              # Vercel deployment configuration
 ├── .gitignore               # Git ignore configuration
 ├── LICENSE                  # MIT License
-└── test_suite.py            # Comprehensive automated test suite (13/13 passing)
+├── test_suite.py            # Unit + API test suite (13 tests)
+└── tests/                   # tests/test_durability.py, tests/production_check.py
 ```
 
 ---
@@ -111,8 +113,8 @@ skillsum-resultsetu/
 ### Privacy Guarantees
 1. **Zero Tracking**: No Google Analytics, cookies, advertising trackers, or external telemetry scripts.
 2. **Masked Logs**: Application logs privacy-mask student roll numbers (e.g. `...4001`) and never record student names or marks in console logs.
-3. **Automated Deletion**: Temporary session directories in `temp_storage/` are purged after 30 minutes by a background cleaner thread.
-4. **No Permanent Database**: Operates entirely in-memory and volatile storage.
+3. **30-Minute Retention**: batch state and generated files expire 30 minutes after the batch starts. Expiry is enforced every time a batch is read, and every stored entry also carries its own expiry, so an abandoned batch disappears even on a host where no background thread runs.
+4. **No Student Database**: nothing about a student survives its batch. The only optional external service is a shared job store (see "Serverless behaviour"), which holds batch state and generated files with the same 30-minute expiry and no student table.
 
 ---
 
@@ -120,7 +122,7 @@ skillsum-resultsetu/
 
 ### Prerequisites
 - Python 3.9 or higher.
-- Google Chrome (for Selenium CDP headless marksheet PDF capture).
+- No browser is required: the BTEUP and RBSE connectors talk plain HTTP and the PDF reports are generated with ReportLab.
 
 ### 1. Clone the Repository
 ```bash
@@ -150,15 +152,18 @@ python app.py
 ```
 Open **`http://127.0.0.1:8000`** in your browser to launch the dashboard.
 
-### 5. Running in Command-Line Mode (CLI)
-The original CLI automation remains fully operational:
+### 5. Running in Command-Line Mode (CLI) — legacy
+`result.py` is the original single-user Selenium script kept for reference. It is **not** part of the web app, and Selenium is not a web dependency, so it needs extra setup:
 ```bash
+pip install selenium            # plus a matching Chrome/ChromeDriver
 python result.py
 ```
 
 ### 6. Run the Automated Test Suite
 ```bash
-python -m unittest test_suite.py
+python -m unittest test_suite.py          # connectors, exports, API, security guards
+python -m unittest discover -s tests      # durability: store backends, resume, retry, expiry
+python tests/production_check.py --base http://127.0.0.1:8000   # live smoke + security checks
 ```
 
 ---
@@ -205,9 +210,26 @@ A [`vercel.json`](vercel.json) configuration is included for deploying the API r
 ### Serverless behaviour
 - **Client-side parsing and the web UI** run on the static edge with no cold start.
 - **REST endpoints** (validation, column mapping, config, sample template) run as standard serverless functions.
-- **Runtime files** go to the platform temp directory (`/tmp`) because the deployment filesystem is read-only. Locally the project keeps its own `temp_storage/` folder.
 - **Job progress**: serverless hosts freeze background threads once a response is sent, so each status poll also advances the running job by a couple of records. The same code path runs unchanged on a normal server, where the worker thread does the work on its own.
-- **Portal scraping needs a browser.** Vercel's Python runtime has no Chrome or ChromeDriver, so the BTEUP connector cannot run there; the built-in demo portal works fully. For live scraping, run the app on a long-running container or VM (Docker, Railway, Render, Fly.io, EC2) with Chrome installed, or point Selenium at a remote WebDriver service such as Browserless.
+- **Job state lives in a job store** (`engine/jobstore.py`), never in a module-level dictionary:
+  - `JOBS_STORE=memory` — process-local, for tests.
+  - `JOBS_STORE=file` (default) — JSON state and files under the runtime storage folder. Correct on **one long-running instance**; on a multi-instance serverless host the next request can land elsewhere and no longer see the batch.
+  - `JOBS_STORE=redis` (or simply set the two Upstash variables) — Upstash Redis over its HTTPS REST API, so every instance sees the same state and files. No Python client library is needed.
+- **A short lease** per batch stops two instances from processing the same record at once; the holder renews it while it works, and it expires on its own if the holder dies.
+- **Restarting a batch does not re-query the portal.** The browser sends a `client_job_key` with every start request; the same key returns the existing job (same id and token) instead of starting over. A batch therefore resumes where it stopped.
+
+#### Optional: shared job store on Vercel (Upstash Redis)
+Only needed if you deploy to a host that runs several instances (Vercel). Without it the app still runs — a batch simply stays on the instance that created it.
+
+1. Create a free Upstash Redis database (free tier: 250 MB, 500K commands/month, **no credit card**), region `ap-south-1` (Mumbai) to sit next to `bom1`.
+2. Copy its REST URL and REST token.
+3. Add them to the deployment as `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (and optionally `JOBS_STORE=redis`).
+4. `/api/health` then reports `"job_store": "redis", "job_store_shared": true`.
+
+The store only ever holds batch state and generated files, each with a 30-minute expiry. Nothing is written if the variables are absent.
+
+**No external service needed on a single instance.** On Render, Railway, Fly.io or a VPS the default file store is enough — a batch lives on that one instance's disk for its 30 minutes, and no account, card or third-party service is involved.
+- **No browser is needed for BTEUP or RBSE**: both connectors talk plain HTTP. Nothing in the current connectors uses Selenium, so the Vercel Python runtime is enough for them.
 
 ---
 
@@ -215,8 +237,8 @@ A [`vercel.json`](vercel.json) configuration is included for deploying the API r
 
 | Connector | Result | Identifier | Notes |
 | --- | --- | --- | --- |
-| `bteup` | BTEUP diploma, sem/annual | Enrollment + DOB | Plain HTTP POST to the ASP.NET form; no browser |
-| `rbse` | RBSE 2026 (Sr. Sec Science/Commerce/Arts, Secondary, Praveshika, CWSN streams) | Stream + roll number | Plain HTTP POST to `Roll_Output.asp`; no captcha |
+| `bteup` | BTEUP diploma, sem/annual | Enrollment + DOB | Plain HTTP POST to the ASP.NET form; no browser. **Verified end-to-end against the live portal with one authorised record** (19 papers, totals, percentage, result line, grade, PDF) |
+| `rbse` | RBSE 2026 (Sr. Sec Science/Commerce/Arts, Secondary, Praveshika, CWSN streams) | Stream + roll number | Plain HTTP POST to `Roll_Output.asp`; no captcha. **Connectivity verified** (the board answers the server); parsing of a real result page is **not verified** — that needs a real roll number, and we were not given one |
 | `upmsp` | UPMSP High School (10th) & Intermediate (12th) | Class + district + exam year + roll number | Captcha read from the page's own hidden field; the site sits behind a Cloudflare bot check that server requests cannot pass, so the connector says so instead of hanging |
 | `demo_university` | Offline demo | Enrollment | No network; used for tests and the UI demo |
 
@@ -241,7 +263,8 @@ otherwise be queryable by anyone.
 
 ### SSRF
 - Portal URLs must be HTTP(S) with a hostname: raw IP literals, `localhost`, `*.internal`, `*.local`, embedded credentials and unusual ports are refused, and any resolved address must be public.
-- A connector may only open the hostnames it declares in `PORTAL_HOST_ALLOWLIST` (`bteup` → `bteexam.com`, `bteup.ac.in`, `bteup.org`, `bteup.in`). The BTEUP connector re-checks the final URL after navigation, so a redirect cannot move it to another host.
+- A connector may only open the hostnames it declares in `PORTAL_HOST_ALLOWLIST` (`bteup` → `bteexam.com`, `bteup.ac.in`, `bteup.org`, `bteup.in`).
+- Redirects are not followed automatically. `connectors/http_client.py` walks each hop itself and validates the target against the same allowlist first, so a 302 cannot move a connector to another host (or to a metadata address). Covered by `tests/test_http_guard.py`.
 
 ### Transport / browser
 - No CORS wildcard: the SPA is same-origin and no `Access-Control-Allow-Origin` is emitted.
@@ -249,8 +272,11 @@ otherwise be queryable by anyone.
 - API responses never include server filesystem paths; internal exceptions are logged server-side and returned as a generic message.
 - `/docs`, `/redoc` and `/openapi.json` are disabled in production builds.
 
-### Concurrency: pick a host that keeps state
-A batch job lives in the process memory and on local disk. That is correct and fast on **one long-running instance** (verified: 50 concurrent demo batches, 250 records, all isolated and complete). On **multi-instance serverless** (Vercel) each request may land on a different instance, so a poll can 404 and the batch is lost — measured: 20 concurrent batches on Vercel, 0 completed. Vercel is fine for the UI, validation and the demo, but for public multi-user use run ResultSetu on a single container (Railway, Render, Fly.io, a VPS) or add a shared job store (Redis/Upstash). The UI recovers once automatically when a session is lost, then asks the user to start again.
+### Concurrency: state has to be shared, or the host has to be single
+Batch state is written to the job store after every step, so a poll or a download served by another instance still finds it. Two things make that work: a shared store, and a lease so only one instance advances a batch at a time.
+
+- **One long-running instance** (Render, Railway, Fly.io, VPS): the default `file` store is enough. No external service.
+- **Multi-instance serverless** (Vercel): configure Upstash Redis as above. Without it, a batch stays on the instance that created it and a poll that lands elsewhere answers 404 — the browser then resumes with its `client_job_key`, which only helps if the store is shared.
 
 ### Single result lookup
 `POST /api/lookup/start` runs a one-record batch through the same connector, validation, rate limits and token model:
@@ -272,7 +298,7 @@ It returns `job_id` + `job_token`; poll `/api/process/status/{job_id}?token=...`
 python tests/production_check.py --base https://your-deployment.example
 ```
 
-43 checks: headers, SSRF blocks, token isolation, download integrity, upload hardening, rate limits, single lookup and a 20-batch concurrency run.
+45 checks: headers, SSRF blocks, token isolation, download integrity, upload hardening, rate limits, single lookup and a concurrent-batch run. Run the load phase first on a fresh instance (`--skip-load` skips it): the script's own rate-limit probes consume the per-IP start budget that the load phase needs.
 
 ---
 

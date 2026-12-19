@@ -24,6 +24,8 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
+from .http_client import request_with_guard, BlockedRedirect
+
 from .base import BaseConnector, StudentResult, SubjectMarks
 
 USER_AGENT = (
@@ -279,10 +281,22 @@ class RBSEConnector(BaseConnector):
 
         if not subjects and not name:
             result.status = "Failed"
-            result.error_message = (
-                "No result was found for this roll number in the selected stream. "
-                "Check the stream and the roll number."
-            )
+            lowered = text.lower()
+            if "please enter your roll" in lowered or (
+                re.search(r"roll[\s_-]*(no|number)", html, re.I) and "roll_output" not in html.lower()
+            ):
+                # The board served its input form again: the POST was accepted
+                # but no result page came back for this roll/stream.
+                result.error_message = (
+                    "The portal returned its roll-number form instead of a result. "
+                    "Check the roll number and the selected stream."
+                )
+            else:
+                result.error_message = (
+                    "No result was found for this roll number in the selected stream. "
+                    "Reading a real RBSE result page has not been verified yet, so this "
+                    "can also mean the page layout is not recognised."
+                )
             return result
 
         result.status = "Success"
@@ -335,8 +349,8 @@ class RBSEConnector(BaseConnector):
                     self._throttle()
                     session = requests.Session()
                     session.headers.update({"User-Agent": USER_AGENT, "Accept-Language": "en-IN,en;q=0.9"})
-                    response = session.post(
-                        target,
+                    response = request_with_guard(
+                        session, "POST", target, self.id,
                         data={"roll_no": roll, "B1": "Submit"},
                         timeout=REQUEST_TIMEOUT,
                         headers={"Referer": base + "Roll_Input.htm",

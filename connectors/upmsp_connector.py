@@ -29,6 +29,8 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
+from .http_client import request_with_guard, BlockedRedirect
+
 from .base import BaseConnector, StudentResult, SubjectMarks
 
 USER_AGENT = (
@@ -360,7 +362,7 @@ class UPMSPConnector(BaseConnector):
                     "Accept": "text/html,application/xhtml+xml",
                     "Accept-Language": "en-IN,en;q=0.9",
                 })
-                page_response = session.get(url, timeout=REQUEST_TIMEOUT)
+                page_response = request_with_guard(session, "GET", url, self.id, timeout=REQUEST_TIMEOUT)
 
                 if page_response.status_code in (403, 429) or any(
                     marker in page_response.text.lower() for marker in BLOCK_MARKERS
@@ -399,8 +401,8 @@ class UPMSPConnector(BaseConnector):
                     if value:
                         payload[name] = value
 
-                posted = session.post(
-                    url,
+                posted = request_with_guard(
+                    session, "POST", url, self.id,
                     data=payload,
                     timeout=REQUEST_TIMEOUT,
                     headers={"Referer": url, "Content-Type": "application/x-www-form-urlencoded"},

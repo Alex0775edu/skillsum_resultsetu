@@ -7,6 +7,11 @@ import os
 import io
 import time
 import unittest
+
+# Keep the suite off the disk-backed job store: every test starts with an empty
+# in-process store, and nothing is left behind in temp_storage/.
+os.environ.setdefault("JOBS_STORE", "memory")
+
 import pandas as pd
 from fastapi.testclient import TestClient
 
@@ -176,11 +181,12 @@ class TestResultProcessor(unittest.TestCase):
         resp = self.client.post("/api/process/start", json=start_payload)
         self.assertEqual(resp.status_code, 200)
         job_id = resp.json()["job_id"]
+        job_token = resp.json()["job_token"]
 
         # 3. Wait for background processing to finish
         for _ in range(15):
             time.sleep(0.5)
-            status_resp = self.client.get(f"/api/process/status/{job_id}")
+            status_resp = self.client.get(f"/api/process/status/{job_id}", params={"token": job_token})
             self.assertEqual(status_resp.status_code, 200)
             job_data = status_resp.json()["job"]
             if job_data["status"] in ("completed", "failed"):
@@ -191,21 +197,25 @@ class TestResultProcessor(unittest.TestCase):
         self.assertGreater(job_data["successful"], 0)
 
         # 4. Verify Download endpoints
-        res_excel = self.client.get(f"/api/download/{job_id}/consolidated_excel")
+        res_excel = self.client.get(f"/api/download/{job_id}/consolidated_excel", params={"token": job_token})
         self.assertEqual(res_excel.status_code, 200)
 
-        res_subj = self.client.get(f"/api/download/{job_id}/subject_excel")
+        res_subj = self.client.get(f"/api/download/{job_id}/subject_excel", params={"token": job_token})
         self.assertEqual(res_subj.status_code, 200)
 
-        res_zip = self.client.get(f"/api/download/{job_id}/complete_zip")
+        res_zip = self.client.get(f"/api/download/{job_id}/complete_zip", params={"token": job_token})
         self.assertEqual(res_zip.status_code, 200)
+
+        # Downloads must be refused without the owner token.
+        self.assertEqual(self.client.get(f"/api/download/{job_id}/complete_zip").status_code, 401)
 
     def test_05_ssrf_and_security_guards(self):
         """Verify SSRF protection on internal/loopback URLs and path traversal guards."""
         # 1. Loopback URL rejection
         safe, msg = validate_university_url("http://127.0.0.1:8080/admin")
         self.assertFalse(safe)
-        self.assertIn("loopback", msg.lower())
+        # A raw IP literal is rejected before any DNS or range check runs.
+        self.assertIn("ip address", msg.lower())
 
         safe_local, _ = validate_university_url("http://localhost:5000/api")
         self.assertFalse(safe_local)
@@ -245,10 +255,11 @@ class TestResultProcessor(unittest.TestCase):
         resp = self.client.post("/api/process/start_direct", json=direct_payload)
         self.assertEqual(resp.status_code, 200)
         job_id = resp.json()["job_id"]
+        job_token = resp.json()["job_token"]
 
         for _ in range(15):
             time.sleep(0.5)
-            status_resp = self.client.get(f"/api/process/status/{job_id}")
+            status_resp = self.client.get(f"/api/process/status/{job_id}", params={"token": job_token})
             job_data = status_resp.json()["job"]
             if job_data["status"] in ("completed", "failed"):
                 break
@@ -394,8 +405,8 @@ class TestResultProcessor(unittest.TestCase):
         )
         processor.start_job(job.job_id)
         job_id = job.job_id
-        # Cancel via API endpoint
-        resp = self.client.post(f"/api/process/cancel/{job_id}")
+        # Cancel via API endpoint (owner token required)
+        resp = self.client.post(f"/api/process/cancel/{job_id}", params={"token": job.access_token})
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.json()["success"])
 

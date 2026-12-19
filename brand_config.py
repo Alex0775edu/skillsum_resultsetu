@@ -17,7 +17,7 @@ POSITIONING = "An independent, free and open-source academic result processing u
 LICENSE_NAME = "MIT License"
 SUPPORT_EMAIL = "aaditya0775@gmail.com"
 REPO_URL = "https://github.com/Alex0775edu/skillsum_resultsetu"
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 
 # --- Privacy & Architecture Constraints ---
 MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB maximum upload limit
