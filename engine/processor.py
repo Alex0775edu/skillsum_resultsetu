@@ -43,6 +43,8 @@ class ProcessingJob:
         os.makedirs(self.exports_dir, exist_ok=True)
 
         self.status = "queued"  # queued, running, completed, cancelled, expired
+        self.next_index = 0  # next student index to process (resumable on serverless)
+        self.last_progress_at = time.time()
         self.is_cancelled = False
         self.created_at = time.time()
         self.total = len(students)
@@ -330,88 +332,142 @@ class BatchProcessor:
         try:
             connector.initialize()
             job.add_log(f"Connected to portal handler: {connector.name}")
-
-            for idx, student in enumerate(job.students, 1):
-                if job.is_cancelled:
-                    job.add_log("Processing cancelled by user request.")
-                    job.status = "cancelled"
-                    break
-
-                enrollment = student.get("enrollment", "")
-                masked = self._mask_id(enrollment)
-                job.current_display = f"Record [{idx}/{job.total}] ({masked})"
-                job.add_log(f"Processing record [{idx}/{job.total}] ({masked})...")
-
-                try:
-                    res = connector.fetch_result(
-                        portal_url=job.portal_url,
-                        student_data=student,
-                        options=job.options,
-                        output_dir=job.pdf_dir
-                    )
-
-                    # Result verification & boundary check
-                    from engine.analytics import ResultVerifier
-                    res.verification_flags = ResultVerifier.verify(res)
-                    if res.verification_flags:
-                        res.is_verified = False
-
-                    # Ensure PDF exists if requested
-                    if job.options.get("download_pdf", True) and not res.pdf_path and res.status in ("Success", "Cached"):
-                        base_name = "".join(ch for ch in enrollment if ch.isalnum() or ch in ("_", "-"))
-                        gen_pdf = os.path.join(job.pdf_dir, f"{base_name}.pdf")
-                        ResultExporter.generate_individual_student_pdf(res, gen_pdf)
-                        if os.path.exists(gen_pdf):
-                            res.pdf_path = gen_pdf
-
-                    job.results[enrollment] = res
-                    job.processed += 1
-
-                    if res.status in ("Success", "Cached"):
-                        job.successful += 1
-                        job.add_log(f"Record [{idx}/{job.total}] extracted successfully")
-                    elif res.status == "Skipped":
-                        job.skipped += 1
-                        job.add_log(f"Record [{idx}/{job.total}] skipped: {res.error_message}")
-                    else:
-                        job.failed += 1
-                        job.add_log(f"Record [{idx}/{job.total}] failed: {res.error_message}")
-
-                except Exception as ex:
-                    job.processed += 1
-                    job.failed += 1
-                    err_res = StudentResult(
-                        enrollment=enrollment,
-                        student_name=student.get("name", ""),
-                        status="Failed",
-                        error_message=f"Processing exception: {str(ex)[:100]}"
-                    )
-                    job.results[enrollment] = err_res
-                    job.add_log(f"Exception on record [{idx}/{job.total}]: {str(ex)[:80]}")
-
-                # Polite delay between requests to respect university servers
-                time.sleep(0.4)
-
+            self._advance(job, connector)
         except Exception as e:
             job.add_log(f"Fatal job error: {str(e)}")
         finally:
-            connector.cleanup()
-            job.end_time = time.time()
-            job.current_display = ""
+            self._finish(job, connector)
 
-            # Generate export files automatically before completing status
-            try:
-                self._generate_exports(job)
-                job.add_log("Export packages generated successfully.")
-            except Exception as exp_err:
-                job.add_log(f"Export generation notice: {str(exp_err)}")
+    def _process_one(self, job: ProcessingJob, index: int, student: Dict[str, Any], connector: BaseConnector) -> None:
+        """Fetch, verify and record one student's result."""
+        enrollment = student.get("enrollment", "")
+        masked = self._mask_id(enrollment)
+        job.current_display = f"Record [{index}/{job.total}] ({masked})"
+        job.add_log(f"Processing record [{index}/{job.total}] ({masked})...")
 
-            if not job.is_cancelled:
-                job.status = "completed"
-            job.add_log(
-                f"Job finished in {job.get_elapsed_seconds()}s. "
-                f"Success: {job.successful}, Failed: {job.failed}, Skipped: {job.skipped}"
+        try:
+            res = connector.fetch_result(
+                portal_url=job.portal_url,
+                student_data=student,
+                options=job.options,
+                output_dir=job.pdf_dir
             )
+
+            # Result verification & boundary check
+            from engine.analytics import ResultVerifier
+            res.verification_flags = ResultVerifier.verify(res)
+            if res.verification_flags:
+                res.is_verified = False
+
+            # Ensure PDF exists if requested
+            if job.options.get("download_pdf", True) and not res.pdf_path and res.status in ("Success", "Cached"):
+                base_name = "".join(ch for ch in enrollment if ch.isalnum() or ch in ("_", "-"))
+                gen_pdf = os.path.join(job.pdf_dir, f"{base_name}.pdf")
+                ResultExporter.generate_individual_student_pdf(res, gen_pdf)
+                if os.path.exists(gen_pdf):
+                    res.pdf_path = gen_pdf
+
+            job.results[enrollment] = res
+            job.processed += 1
+
+            if res.status in ("Success", "Cached"):
+                job.successful += 1
+                job.add_log(f"Record [{index}/{job.total}] extracted successfully")
+            elif res.status == "Skipped":
+                job.skipped += 1
+                job.add_log(f"Record [{index}/{job.total}] skipped: {res.error_message}")
+            else:
+                job.failed += 1
+                job.add_log(f"Record [{index}/{job.total}] failed: {res.error_message}")
+
+        except Exception as ex:
+            job.processed += 1
+            job.failed += 1
+            err_res = StudentResult(
+                enrollment=enrollment,
+                student_name=student.get("name", ""),
+                status="Failed",
+                error_message=f"Processing exception: {str(ex)[:100]}"
+            )
+            job.results[enrollment] = err_res
+            job.add_log(f"Exception on record [{index}/{job.total}]: {str(ex)[:80]}")
+
+        job.last_progress_at = time.time()
+
+    def _advance(self, job: ProcessingJob, connector: BaseConnector,
+                 max_records: Optional[int] = None, time_budget: Optional[float] = None) -> None:
+        """Process students from job.next_index onwards, optionally in bounded slices."""
+        started = time.time()
+        handled = 0
+        while job.next_index < len(job.students):
+            if job.is_cancelled:
+                job.add_log("Processing cancelled by user request.")
+                job.status = "cancelled"
+                return
+            if max_records is not None and handled >= max_records:
+                return
+            if time_budget is not None and handled and (time.time() - started) >= time_budget:
+                return
+            student = job.students[job.next_index]
+            self._process_one(job, job.next_index + 1, student, connector)
+            job.next_index += 1
+            handled += 1
+            # Polite delay between requests to respect university servers
+            time.sleep(0.2)
+
+    def _finish(self, job: ProcessingJob, connector: BaseConnector) -> None:
+        """Close a job out: cleanup, exports and final status."""
+        try:
+            connector.cleanup()
+        except Exception:
+            pass
+        job.end_time = time.time()
+        job.current_display = ""
+
+        # Generate export files automatically before completing status
+        try:
+            self._generate_exports(job)
+            job.add_log("Export packages generated successfully.")
+        except Exception as exp_err:
+            job.add_log(f"Export generation notice: {str(exp_err)}")
+
+        if not job.is_cancelled:
+            job.status = "completed"
+        job.add_log(
+            f"Job finished in {job.get_elapsed_seconds()}s. "
+            f"Success: {job.successful}, Failed: {job.failed}, Skipped: {job.skipped}"
+        )
+
+    def pump(self, job_id: str, max_records: int = 2, time_budget: float = 6.0) -> Optional[ProcessingJob]:
+        """Advance a running job inside the current request.
+
+        Serverless hosts freeze background threads as soon as the response is
+        sent, so the status endpoint drives the work forward a couple of records
+        at a time. When a real worker thread is making progress this is a no-op.
+        """
+        job = self.get_job(job_id)
+        if not job or job.status != "running":
+            return job
+        if (time.time() - job.last_progress_at) < 3.0:
+            return job
+        connector = get_registry().get_by_id(job.connector_id)
+        if not connector:
+            job.status = "failed"
+            job.add_log(f"ERROR: Connector '{job.connector_id}' not found in registry.")
+            return job
+        try:
+            connector.initialize()
+            self._advance(job, connector, max_records=max_records, time_budget=time_budget)
+        except Exception as e:
+            job.add_log(f"Processing step error: {str(e)[:120]}")
+        if job.status == "running" and job.next_index >= len(job.students):
+            self._finish(job, connector)
+        else:
+            try:
+                connector.cleanup()
+            except Exception:
+                pass
+        return job
 
     def _generate_exports(self, job: ProcessingJob) -> None:
         """Create Excel sheets, PDF marksheets ZIP, and Complete Package ZIP."""

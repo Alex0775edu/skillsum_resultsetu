@@ -267,6 +267,10 @@ def get_process_status(job_id: str):
     if not job:
         raise HTTPException(status_code=404, detail="Job not found or expired under the 30-minute retention policy.")
 
+    # Serverless hosts freeze background threads once a response is sent, so a
+    # poll also nudges the job forward. Locally this is a no-op.
+    job = processor.pump(clean_id) or job
+
     return {
         "success": True,
         "job": job.to_dict()
