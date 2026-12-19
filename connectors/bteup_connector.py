@@ -471,8 +471,8 @@ class BTEUPConnector(BaseConnector):
             except requests.Timeout:
                 last_error = "The portal did not respond in time."
                 time.sleep(1.5 * (attempt + 1))
-            except requests.RequestException as exc:
-                last_error = f"Network error while contacting the portal: {exc.__class__.__name__}"
+            except requests.RequestException:
+                last_error = "Is portal URL tak nahi pahunch paye. URL check karke dobara try karein."
                 time.sleep(1.5 * (attempt + 1))
 
         result.status = "Failed"
