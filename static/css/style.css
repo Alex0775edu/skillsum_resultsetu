@@ -1495,3 +1495,56 @@ footer {
     margin-top: 0.25rem;
   }
 }
+
+/* ==========================================================================
+   Inline SVG icon system (replaces emoji glyphs used as icons)
+   ========================================================================== */
+.icon {
+  width: 1.1em;
+  height: 1.1em;
+  flex: 0 0 auto;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -0.15em;
+}
+
+.hero-pill .icon { width: 14px; height: 14px; stroke-width: 3; }
+.hero-btn-primary .icon,
+.hero-btn-secondary .icon,
+.btn .icon,
+.btn-promo-primary .icon { width: 16px; height: 16px; }
+.feature-icon-wrapper .icon { width: 22px; height: 22px; }
+.promo-service-icon { line-height: 1; }
+.promo-service-icon .icon { width: 24px; height: 24px; color: var(--primary-main); }
+.upload-icon .icon { width: 44px; height: 44px; stroke-width: 1.7; }
+.step-number .icon { width: 16px; height: 16px; stroke-width: 3; }
+#portalStatusIcon .icon { width: 18px; height: 18px; }
+.mobile-nav-toggle .icon { width: 22px; height: 22px; }
+.privacy-badge-local .icon { width: 13px; height: 13px; }
+.offline-banner .icon { width: 15px; height: 15px; vertical-align: -0.2em; margin-right: 0.35rem; }
+
+.export-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.export-card-title .icon { width: 17px; height: 17px; color: var(--primary-main); }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.badge .icon { width: 13px; height: 13px; }
+
+.faq-chevron { display: inline-flex; align-items: center; }
+.faq-chevron .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--primary-main);
+  transition: transform 0.2s ease;
+}
+.faq-item.open .faq-chevron .icon { transform: rotate(180deg); }

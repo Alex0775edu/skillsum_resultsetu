@@ -1,7 +1,7 @@
 // SkillSum ResultSetu - Privacy-Preserving Service Worker
 // CACHES ONLY STATIC APPLICATION SHELL. NEVER CACHES STUDENT DATA OR RESULT RESPONSES.
 
-const CACHE_NAME = 'skillsum-resultsetu-shell-v2';
+const CACHE_NAME = 'skillsum-resultsetu-shell-v3';
 const STATIC_SHELL_ASSETS = [
   '/',
   '/static/css/style.css',

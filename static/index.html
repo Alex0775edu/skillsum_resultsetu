@@ -15,9 +15,45 @@
 </head>
 <body>
 
+  <!-- Inline SVG icon sprite (local, dependency-free). Referenced as <use href="#i-name"> -->
+  <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden">
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="i-alert-triangle" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></symbol>
+    <symbol id="i-alert-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></symbol>
+    <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></symbol>
+    <symbol id="i-book-open" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></symbol>
+    <symbol id="i-shield-check" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></symbol>
+    <symbol id="i-trending-up" viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></symbol>
+    <symbol id="i-upload-cloud" viewBox="0 0 24 24"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-file-text" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></symbol>
+    <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-package" viewBox="0 0 24 24"><path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="8 7 17 7 17 16"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
+  </svg>
+
+
   <!-- Offline Status Banner -->
-  <div id="offlineBanner" class="offline-banner" style="display: none;" data-i18n="offline_msg">
-    ⚠️ You are currently offline. University result queries require an active internet connection.
+  <div id="offlineBanner" class="offline-banner" style="display: none;">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-alert-triangle"></use></svg>
+    <span data-i18n="offline_msg">You are currently offline. University result queries require an active internet connection.</span>
   </div>
 
   <!-- Top Sticky Navigation Header -->
@@ -49,7 +85,7 @@
           <button id="btnLangEn" class="btn-lang active" title="English">EN</button>
           <button id="btnLangHi" class="btn-lang" title="हिन्दी">हिन्दी</button>
         </div>
-        <button class="mobile-nav-toggle" id="mobileNavToggle" aria-label="Toggle navigation menu">☰</button>
+        <button class="mobile-nav-toggle" id="mobileNavToggle" aria-label="Toggle navigation menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-menu"></use></svg></button>
       </div>
 
       <ul class="nav-links" id="navLinks">
@@ -69,27 +105,31 @@
     <section class="page-view active" id="view-home">
       <div class="hero-card">
         <div class="hero-pill">
-          <span data-i18n="hero_badge">✓ 100% Free & Open Source • MIT License</span>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg>
+          <span data-i18n="hero_badge">100% Free &amp; Open Source • MIT License</span>
         </div>
         <div style="font-size: 0.9rem; opacity: 0.9; margin-bottom: 0.35rem; font-weight: 600;" data-i18n="brand_presents">SkillSum Innovations presents</div>
         <h1 class="hero-title brand-text-name">SkillSum ResultSetu</h1>
         <p class="hero-tagline brand-text-tagline" data-i18n="hero_tagline">Simplify bulk academic result processing.</p>
         <div class="hero-actions">
-          <a href="#process" class="hero-btn-primary" data-nav="process" data-i18n="hero_launch_btn">
-            🚀 Launch Bulk Processing
+          <a href="#process" class="hero-btn-primary" data-nav="process">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-rocket"></use></svg>
+            <span data-i18n="hero_launch_btn">Launch Bulk Processing</span>
           </a>
-          <a href="#guide" class="hero-btn-secondary" data-nav="guide" data-i18n="hero_guide_btn">
-            📖 Read User Guide
+          <a href="#guide" class="hero-btn-secondary" data-nav="guide">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-book-open"></use></svg>
+            <span data-i18n="hero_guide_btn">Read User Guide</span>
           </a>
-          <a href="#how-it-works" class="hero-btn-secondary" data-nav="how-it-works" data-i18n="hero_learn_btn">
-            Learn How It Works
+          <a href="#how-it-works" class="hero-btn-secondary" data-nav="how-it-works">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-info"></use></svg>
+            <span data-i18n="hero_learn_btn">Learn How It Works</span>
           </a>
         </div>
       </div>
 
       <div class="features-grid">
         <div class="feature-box">
-          <div class="feature-icon-wrapper">🔒</div>
+          <div class="feature-icon-wrapper"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-shield-check"></use></svg></div>
           <div class="feature-title">Privacy-First Architecture</div>
           <div class="feature-desc">
             Excel student lists are parsed locally in your browser. Student lists are not retained permanently, and temporary files expire automatically in 30 minutes.
@@ -97,7 +137,7 @@
         </div>
 
         <div class="feature-box">
-          <div class="feature-icon-wrapper">🔌</div>
+          <div class="feature-icon-wrapper"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-plug"></use></svg></div>
           <div class="feature-title">Pluggable Connectors</div>
           <div class="feature-desc">
             Modular portal adapters support institutional examination systems (including BTEUP and standard university portals) without hardcoding portal logic.
@@ -105,7 +145,7 @@
         </div>
 
         <div class="feature-box">
-          <div class="feature-icon-wrapper">📊</div>
+          <div class="feature-icon-wrapper"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-chart"></use></svg></div>
           <div class="feature-title">Dynamic Multi-Format Export</div>
           <div class="feature-desc">
             Generate Consolidated Master Excel workbooks with competition rankings (1224), subject-wise sheets, provisional PDFs, and complete ZIP archives.
@@ -113,7 +153,7 @@
         </div>
 
         <div class="feature-box">
-          <div class="feature-icon-wrapper">⚡</div>
+          <div class="feature-icon-wrapper"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-zap"></use></svg></div>
           <div class="feature-title">No Accounts & Zero Trackers</div>
           <div class="feature-desc">
             Completely free with no registration, no user logins, no subscriptions, and zero advertising or analytics trackers.
@@ -121,7 +161,7 @@
         </div>
 
         <div class="feature-box">
-          <div class="feature-icon-wrapper">🎯</div>
+          <div class="feature-icon-wrapper"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-target"></use></svg></div>
           <div class="feature-title">Pre-Flight Validation</div>
           <div class="feature-desc">
             Automatic column recognition with manual mapping fallback, 10-row preview, empty row detection, and duplicate review.
@@ -129,7 +169,7 @@
         </div>
 
         <div class="feature-box">
-          <div class="feature-icon-wrapper">🔄</div>
+          <div class="feature-icon-wrapper"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-refresh"></use></svg></div>
           <div class="feature-title">Live Progress & Single Retry</div>
           <div class="feature-desc">
             Live execution tracking with progress bars, counters, and single-click retry for any network timeouts or failed student queries.
@@ -146,40 +186,38 @@
             <p class="promo-subtext" data-i18n="promo_subtext">SkillSum Innovations helps businesses turn ideas into practical digital solutions.</p>
           </div>
           <div>
-            <a href="https://skillsum.in/" target="_blank" rel="noopener noreferrer" class="btn-promo-primary" data-i18n="promo_cta">
-              Explore SkillSum Services ↗
-            </a>
+            <a href="https://skillsum.in/" target="_blank" rel="noopener noreferrer" class="btn-promo-primary"><span data-i18n="promo_cta">Explore SkillSum Services</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"></use></svg></a>
           </div>
         </div>
 
         <div class="promo-services-grid">
           <div class="promo-service-card">
-            <div class="promo-service-icon">🌐</div>
+            <div class="promo-service-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-globe"></use></svg></div>
             <div class="promo-service-title" data-i18n="promo_s1_title">Website Development</div>
             <div class="promo-service-desc" data-i18n="promo_s1_desc">Custom modern websites, responsive web apps, and CMS portals built for performance.</div>
           </div>
           <div class="promo-service-card">
-            <div class="promo-service-icon">💻</div>
+            <div class="promo-service-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-code"></use></svg></div>
             <div class="promo-service-title" data-i18n="promo_s2_title">Software & Management Systems</div>
             <div class="promo-service-desc" data-i18n="promo_s2_desc">Enterprise management, billing systems, and custom automation software.</div>
           </div>
           <div class="promo-service-card">
-            <div class="promo-service-icon">🔌</div>
+            <div class="promo-service-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-plug"></use></svg></div>
             <div class="promo-service-title" data-i18n="promo_s3_title">Embedded Systems & IoT</div>
             <div class="promo-service-desc" data-i18n="promo_s3_desc">Smart hardware, microcontroller programming, and cloud-connected IoT devices.</div>
           </div>
           <div class="promo-service-card">
-            <div class="promo-service-icon">🎬</div>
+            <div class="promo-service-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-video"></use></svg></div>
             <div class="promo-service-title" data-i18n="promo_s4_title">Video Editing & Production</div>
             <div class="promo-service-desc" data-i18n="promo_s4_desc">Professional video editing, corporate presentations, and educational media.</div>
           </div>
           <div class="promo-service-card">
-            <div class="promo-service-icon">📈</div>
+            <div class="promo-service-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-trending-up"></use></svg></div>
             <div class="promo-service-title" data-i18n="promo_s5_title">SEO & Digital Marketing</div>
             <div class="promo-service-desc" data-i18n="promo_s5_desc">Targeted search engine optimization, content strategy, and online brand visibility.</div>
           </div>
           <div class="promo-service-card">
-            <div class="promo-service-icon">🤖</div>
+            <div class="promo-service-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-cpu"></use></svg></div>
             <div class="promo-service-title" data-i18n="promo_s6_title">AI Solutions & Maintenance</div>
             <div class="promo-service-desc" data-i18n="promo_s6_desc">AI workflow integration, smart data utilities, and dedicated software maintenance.</div>
           </div>
@@ -191,7 +229,7 @@
           </div>
           <div>
             <a href="https://skillsum.in/" target="_blank" rel="noopener noreferrer" style="color: var(--primary-main); font-weight: 700; text-decoration: none; font-size: 0.9rem;">
-              Visit skillsum.in &rarr;
+              Visit skillsum.in <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
             </a>
           </div>
         </div>
@@ -230,7 +268,7 @@
         </div>
 
         <div id="portalStatusBox" class="portal-status-box matched">
-          <div id="portalStatusIcon">✓</div>
+          <div id="portalStatusIcon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg></div>
           <div>
             <strong id="portalName">Board of Technical Education Uttar Pradesh (BTEUP)</strong>
             <div id="portalStatusText" style="font-size: 0.8rem; opacity: 0.85;">Compatible portal connector active. Ready to extract semester marks.</div>
@@ -248,11 +286,11 @@
 
         <div class="upload-dropzone" id="dropzone">
           <input type="file" id="fileInput" accept=".xlsx, .xls" style="display: none;" />
-          <div class="upload-icon">📂</div>
+          <div class="upload-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-upload-cloud"></use></svg></div>
           <div class="upload-text" data-i18n="step2_drop_text">Drag & drop your student Excel file here, or click to browse</div>
           <div class="upload-hint" data-i18n="step2_drop_hint">Supports .xlsx and .xls files containing student enrollments or roll numbers</div>
           <div>
-            <span class="privacy-badge-local" data-i18n="step2_badge_local">🔒 Client-Side Local Parsing Enabled</span>
+            <span class="privacy-badge-local"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-shield-check"></use></svg><span data-i18n="step2_badge_local">Client-Side Local Parsing Enabled</span></span>
           </div>
         </div>
 
@@ -260,8 +298,9 @@
           <div style="font-size: 0.82rem; color: var(--text-muted);" data-i18n="step2_template_text">
             Need a structured format template?
           </div>
-          <a href="/api/download/sample-template" class="btn btn-secondary btn-sm" data-i18n="step2_template_btn">
-            ⬇ Download Sample Excel Template
+          <a href="/api/download/sample-template" class="btn btn-secondary btn-sm">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-download"></use></svg>
+            <span data-i18n="step2_template_btn">Download Sample Excel Template</span>
           </a>
         </div>
 
@@ -370,9 +409,7 @@
         </div>
 
         <div style="display: flex; justify-content: flex-end; margin-top: 1rem;">
-          <button class="btn btn-primary" id="btnStartBulk" data-i18n="step3_start_btn">
-            ▶ Start Bulk Processing
-          </button>
+          <button class="btn btn-primary" id="btnStartBulk"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-play"></use></svg><span data-i18n="step3_start_btn">Start Bulk Processing</span></button>
         </div>
       </div>
 
@@ -385,7 +422,7 @@
           </div>
           <div style="display: flex; gap: 0.5rem; align-items: center;">
             <div id="progressPercentage" style="font-size: 1.35rem; font-weight: 800; color: var(--primary-deep);">0%</div>
-            <button class="btn btn-danger btn-sm" id="btnCancelProcess" data-i18n="step4_cancel_btn">⏹ Cancel Processing</button>
+            <button class="btn btn-danger btn-sm" id="btnCancelProcess"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-stop"></use></svg><span data-i18n="step4_cancel_btn">Cancel Processing</span></button>
           </div>
         </div>
 
@@ -421,9 +458,7 @@
         <div style="margin-top: 1rem;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
             <h4 style="font-size: 0.95rem; font-weight: 700;" data-i18n="step4_stream_title">Live Result Stream:</h4>
-            <button class="btn btn-secondary btn-sm" id="btnRetryAllFailed" style="display: none;" data-i18n="step4_retry_failed_btn">
-              🔄 Retry All Failed
-            </button>
+            <button class="btn btn-secondary btn-sm" id="btnRetryAllFailed" style="display: none;"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-refresh"></use></svg><span data-i18n="step4_retry_failed_btn">Retry All Failed</span></button>
           </div>
           <div class="table-container">
             <table>
@@ -449,7 +484,7 @@
       <!-- STEP 5: Export & Download Dashboard -->
       <div class="step-card" id="step5-card" style="display: none;">
         <div class="step-header">
-          <div class="step-number">✓</div>
+          <div class="step-number"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg></div>
           <div class="step-title" data-i18n="step5_title">Export & Download Results</div>
           <div class="step-desc" data-i18n="step5_desc">Dynamic Excel calculations & preserved original marksheets</div>
         </div>
@@ -457,7 +492,7 @@
         <div class="export-grid">
           <div class="export-card featured">
             <div>
-              <div class="export-card-title" data-i18n="step5_cons_title">📊 Consolidated Excel</div>
+              <div class="export-card-title"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-table"></use></svg><span data-i18n="step5_cons_title">Consolidated Excel</span></div>
               <div class="export-card-desc" data-i18n="step5_cons_desc">Master sheet with student details, evaluated subjects, topper rankings, and class stats.</div>
             </div>
             <a href="#" id="btnDownloadConsolidated" class="btn btn-primary btn-sm" data-i18n="step5_cons_btn">Download Excel (.xlsx)</a>
@@ -465,7 +500,7 @@
 
           <div class="export-card">
             <div>
-              <div class="export-card-title" data-i18n="step5_subj_title">📑 Subject-Wise Sheets</div>
+              <div class="export-card-title"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-layers"></use></svg><span data-i18n="step5_subj_title">Subject-Wise Sheets</span></div>
               <div class="export-card-desc" data-i18n="step5_subj_desc">Dedicated worksheet tab per subject with Theory, Practical & Sessional splits.</div>
             </div>
             <a href="#" id="btnDownloadSubject" class="btn btn-secondary btn-sm" data-i18n="step5_subj_btn">Download Subject Excel</a>
@@ -473,7 +508,7 @@
 
           <div class="export-card">
             <div>
-              <div class="export-card-title" data-i18n="step5_zip_title">📂 Marksheets Archive</div>
+              <div class="export-card-title"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-folder"></use></svg><span data-i18n="step5_zip_title">Marksheets Archive</span></div>
               <div class="export-card-desc" data-i18n="step5_zip_desc">ZIP archive containing all downloaded student provisional marksheet PDFs.</div>
             </div>
             <a href="#" id="btnDownloadMarksheets" class="btn btn-secondary btn-sm" data-i18n="step5_zip_btn">Download Marksheets (.zip)</a>
@@ -481,7 +516,7 @@
 
           <div class="export-card featured">
             <div>
-              <div class="export-card-title" data-i18n="step5_pkg_title">📦 Complete Package</div>
+              <div class="export-card-title"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-package"></use></svg><span data-i18n="step5_pkg_title">Complete Package</span></div>
               <div class="export-card-desc" data-i18n="step5_pkg_desc">Full bundle: Consolidated Excel, Subject Sheets, PDFs & Summary report.</div>
             </div>
             <a href="#" id="btnDownloadComplete" class="btn btn-primary btn-sm" data-i18n="step5_pkg_btn">Download Full Package (.zip)</a>
@@ -559,7 +594,7 @@
               </tbody>
             </table>
             <div style="margin-top: 0.5rem;">
-              <a href="/api/download/sample-template" class="btn btn-secondary btn-sm">⬇ Download Ready Sample Excel Template</a>
+              <a href="/api/download/sample-template" class="btn btn-secondary btn-sm"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-download"></use></svg><span>Download Ready Sample Excel Template</span></a>
             </div>
           </div>
 
@@ -720,9 +755,7 @@
           <div style="background: var(--main-cream); border: 1px solid var(--border); padding: 1.75rem; border-radius: var(--radius-md); text-align: center; margin-top: 2rem;">
             <h3 style="font-size: 1.25rem; font-weight: 800; color: var(--primary-deep); margin-bottom: 0.5rem;">Ready to Process Your Results?</h3>
             <p style="color: var(--text-muted); margin-bottom: 1rem; font-size: 0.92rem;">Launch the free bulk result processing workflow now. No login required.</p>
-            <a href="#process" class="btn btn-primary" data-nav="process" data-i18n="guide_start_btn">
-              🚀 Launch Bulk Processing Now
-            </a>
+            <a href="#process" class="btn btn-primary" data-nav="process"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-rocket"></use></svg><span data-i18n="guide_start_btn">Launch Bulk Processing Now</span></a>
           </div>
         </div>
       </div>
@@ -852,9 +885,7 @@
             SkillSum Innovations is an independent software and technology solutions provider founded by Aditya Kumar. We build modern web applications, management software, embedded IoT systems, and educational utilities designed to empower organizations with practical digital tools.
           </p>
           <div style="margin-top: 1rem;">
-            <a href="https://skillsum.in/" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">
-              Explore SkillSum Innovations ↗
-            </a>
+            <a href="https://skillsum.in/" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm"><span>Explore SkillSum Innovations</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"></use></svg></a>
           </div>
         </div>
       </div>
@@ -907,7 +938,7 @@
           <div class="faq-item open">
             <div class="faq-question">
               <span>Is SkillSum ResultSetu really 100% free?</span>
-              <span>▾</span>
+              <span class="faq-chevron"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg></span>
             </div>
             <div class="faq-answer">
               Yes. It is published under the permissive MIT License by SkillSum Innovations. There are no paid tiers, subscription plans, API fees, or hidden costs.
@@ -917,7 +948,7 @@
           <div class="faq-item">
             <div class="faq-question">
               <span>Do I need to register or create an account?</span>
-              <span>▾</span>
+              <span class="faq-chevron"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg></span>
             </div>
             <div class="faq-answer">
               No. There is no user registration, login, session database, or password system. You can open the utility and start processing immediately.
@@ -927,7 +958,7 @@
           <div class="faq-item">
             <div class="faq-question">
               <span>Is student personal data stored on your servers?</span>
-              <span>▾</span>
+              <span class="faq-chevron"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg></span>
             </div>
             <div class="faq-answer">
               No permanent student records are stored. When using browser-local parsing, your original Excel spreadsheet is processed inside your browser. Query results and marksheets generated during a session are stored in a transient temporary directory with an automatic 30-minute time-to-live (TTL) expiration, after which they are permanently deleted.
@@ -937,7 +968,7 @@
           <div class="faq-item">
             <div class="faq-question">
               <span>What Excel formats are supported?</span>
-              <span>▾</span>
+              <span class="faq-chevron"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg></span>
             </div>
             <div class="faq-answer">
               The tool supports standard Microsoft Excel formats: <code>.xlsx</code> (modern XML-based) and <code>.xls</code> (legacy binary format).
@@ -947,7 +978,7 @@
           <div class="faq-item">
             <div class="faq-question">
               <span>What happens if some student queries fail or time out?</span>
-              <span>▾</span>
+              <span class="faq-chevron"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg></span>
             </div>
             <div class="faq-answer">
               Failed records are clearly flagged in the live stream table with error reasons (e.g. Record Not Found, Timeout, or Alert). You can click the "Retry" button on individual students or use "Retry All Failed" without having to re-process the entire batch.
@@ -957,7 +988,7 @@
           <div class="faq-item">
             <div class="faq-question">
               <span>Can this bypass university CAPTCHAs or firewalls?</span>
-              <span>▾</span>
+              <span class="faq-chevron"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg></span>
             </div>
             <div class="faq-answer">
               No. This application respects university website terms, access restrictions, rate limits, and security controls. It does not bypass authorization or anti-bot protections.
@@ -1274,9 +1305,7 @@
         Need custom web, software or IoT systems for your organization? Partner with <strong>SkillSum Innovations</strong>.
       </div>
       <div>
-        <a href="https://skillsum.in/" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">
-          Visit skillsum.in ↗
-        </a>
+        <a href="https://skillsum.in/" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm"><span>Visit skillsum.in</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"></use></svg></a>
       </div>
     </div>
   </div>
@@ -1355,7 +1384,7 @@
         <ul>
           <li><a href="#about" data-nav="about">About SkillSum Innovations</a></li>
           <li><span style="color: var(--text-main); font-weight: 600;">Founder:</span> Aditya Kumar</li>
-          <li><a href="https://skillsum.in/" target="_blank" rel="noopener noreferrer">SkillSum Website ↗</a></li>
+          <li><a href="https://skillsum.in/" target="_blank" rel="noopener noreferrer">SkillSum Website <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"></use></svg></a></li>
           <li><a href="#contact" data-nav="contact">Contact & Support</a></li>
           <li><a href="/api/download/sample-template">Excel Template (.xlsx)</a></li>
         </ul>

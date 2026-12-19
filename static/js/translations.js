@@ -20,17 +20,17 @@ const TRANSLATIONS = {
     brand_founder: "Founded by Aditya Kumar",
 
     // Hero
-    hero_badge: "✓ 100% Free & Open Source • MIT License",
+    hero_badge: "100% Free & Open Source • MIT License",
     hero_tagline: "Simplify bulk academic result processing.",
-    hero_launch_btn: "🚀 Launch Bulk Processing",
-    hero_guide_btn: "📖 Read User Guide",
+    hero_launch_btn: "Launch Bulk Processing",
+    hero_guide_btn: "Read User Guide",
     hero_learn_btn: "Learn How It Works",
 
     // Self-Promotional Section (SkillSum Innovations)
     promo_badge: "SkillSum Innovations",
     promo_heading: "Need Technology Solutions for Your Business?",
     promo_subtext: "SkillSum Innovations helps businesses turn ideas into practical digital solutions.",
-    promo_cta: "Explore SkillSum Services ↗",
+    promo_cta: "Explore SkillSum Services",
     promo_s1_title: "Website Development",
     promo_s1_desc: "Custom modern websites, responsive web apps, and CMS portals built for performance.",
     promo_s2_title: "Software & Management Systems",
@@ -59,9 +59,9 @@ const TRANSLATIONS = {
     step2_desc: "Processed locally in your browser",
     step2_drop_text: "Drag & drop your student Excel file here, or click to browse",
     step2_drop_hint: "Supports .xlsx and .xls files containing student enrollments or roll numbers",
-    step2_badge_local: "🔒 Client-Side Local Parsing Enabled",
+    step2_badge_local: "Client-Side Local Parsing Enabled",
     step2_template_text: "Need a structured format template?",
-    step2_template_btn: "⬇ Download Sample Excel Template",
+    step2_template_btn: "Download Sample Excel Template",
     step2_total_rows: "Total Rows",
     step2_valid_rows: "Valid Records",
     step2_dup_rows: "Duplicate Rows",
@@ -85,31 +85,31 @@ const TRANSLATIONS = {
     step3_opt_status: "Pass / Fail Status",
     step3_opt_pdf: "Individual Performance PDF",
     step3_opt_force: "Force Re-download (Bypass Cache)",
-    step3_start_btn: "▶ Start Bulk Processing",
+    step3_start_btn: "Start Bulk Processing",
 
     // Step 4
     step4_processing_title: "Processing Students",
-    step4_cancel_btn: "⏹ Cancel Processing",
+    step4_cancel_btn: "Cancel Processing",
     step4_total: "Total",
     step4_success: "Success",
     step4_failed: "Failed",
     step4_skipped: "Skipped",
     step4_stream_title: "Live Result Stream:",
-    step4_retry_failed_btn: "🔄 Retry All Failed",
+    step4_retry_failed_btn: "Retry All Failed",
 
     // Step 5
     step5_title: "Export & Download Results",
     step5_desc: "Dynamic Excel calculations & preserved original marksheets",
-    step5_cons_title: "📊 Consolidated Excel",
+    step5_cons_title: "Consolidated Excel",
     step5_cons_desc: "Master sheet with student details, evaluated subjects, topper rankings, and class stats.",
     step5_cons_btn: "Download Excel (.xlsx)",
-    step5_subj_title: "📑 Subject-Wise Sheets",
+    step5_subj_title: "Subject-Wise Sheets",
     step5_subj_desc: "Dedicated worksheet tab per subject with Theory, Practical & Sessional splits.",
     step5_subj_btn: "Download Subject Excel",
-    step5_zip_title: "📂 Marksheets Archive",
+    step5_zip_title: "Marksheets Archive",
     step5_zip_desc: "ZIP archive containing all downloaded student provisional marksheet PDFs.",
     step5_zip_btn: "Download Marksheets (.zip)",
-    step5_pkg_title: "📦 Complete Package",
+    step5_pkg_title: "Complete Package",
     step5_pkg_desc: "Full bundle: Consolidated Excel, Subject Sheets, PDFs & Summary report.",
     step5_pkg_btn: "Download Full Package (.zip)",
     step5_retention_notice: "Files are retained for 30 minutes under our privacy lifecycle policy.",
@@ -118,7 +118,7 @@ const TRANSLATIONS = {
     // User Guide
     guide_title: "Comprehensive User Guide",
     guide_subtitle: "Step-by-step instructions for students, educators, and college administrators",
-    guide_start_btn: "🚀 Launch Bulk Processing Now",
+    guide_start_btn: "Launch Bulk Processing Now",
     guide_step1_title: "Step 1: Prepare Your Excel File",
     guide_step2_title: "Step 2: Upload & Review Student List",
     guide_step3_title: "Step 3: Enter University Result Portal URL",
@@ -150,7 +150,7 @@ const TRANSLATIONS = {
     history_col_actions: "Actions",
 
     // Offline Banner
-    offline_msg: "⚠️ You are currently offline. University result queries require an active internet connection."
+    offline_msg: "You are currently offline. University result queries require an active internet connection."
   },
 
   hi: {
@@ -171,17 +171,17 @@ const TRANSLATIONS = {
     brand_founder: "संस्थापक: आदित्य रजक",
 
     // Hero
-    hero_badge: "✓ 100% निःशुल्क एवं ओपन-सोर्स • MIT लाइसेंस",
+    hero_badge: "100% निःशुल्क एवं ओपन-सोर्स • MIT लाइसेंस",
     hero_tagline: "थोक शैक्षणिक परिणाम प्रसंस्करण को सरल बनाएं।",
-    hero_launch_btn: "🚀 बल्क प्रोसेसिंग शुरू करें",
-    hero_guide_btn: "📖 गाइड पढ़ें",
+    hero_launch_btn: "बल्क प्रोसेसिंग शुरू करें",
+    hero_guide_btn: "गाइड पढ़ें",
     hero_learn_btn: "यह कैसे काम करता है",
 
     // Self-Promotional Section (SkillSum Innovations)
     promo_badge: "स्किलसम इनोवेशंस",
     promo_heading: "क्या आपके व्यवसाय को तकनीकी समाधान चाहिए?",
     promo_subtext: "स्किलसम इनोवेशंस व्यवसायों के विचारों को व्यावहारिक डिजिटल समाधानों में बदलने में मदद करता है।",
-    promo_cta: "स्किलसम सेवाओं को जानें ↗",
+    promo_cta: "स्किलसम सेवाओं को जानें",
     promo_s1_title: "वेबसाइट विकास (वेब डेवलपमेंट)",
     promo_s1_desc: "आधुनिक कस्टम वेबसाइटें, रिस्पॉन्सिव वेब ऐप्स और बेहतरीन प्रदर्शन वाले CMS पोर्टल।",
     promo_s2_title: "सॉफ्टवेयर एवं प्रबंधन प्रणाली",
@@ -210,9 +210,9 @@ const TRANSLATIONS = {
     step2_desc: "आपके ब्राउज़र में स्थानीय रूप से संसाधित",
     step2_drop_text: "अपनी छात्र एक्सेल फ़ाइल यहाँ खींचें और छोड़ें, या चुनने के लिए क्लिक करें",
     step2_drop_hint: ".xlsx और .xls फ़ाइलों का समर्थन करता है",
-    step2_badge_local: "🔒 क्लाइंट-साइड लोकल पार्सिंग सक्षम",
+    step2_badge_local: "क्लाइंट-साइड लोकल पार्सिंग सक्षम",
     step2_template_text: "संरचित प्रारूप टेम्पलेट चाहिए?",
-    step2_template_btn: "⬇ सैंपल एक्सेल टेम्पलेट डाउनलोड करें",
+    step2_template_btn: "सैंपल एक्सेल टेम्पलेट डाउनलोड करें",
     step2_total_rows: "कुल पंक्तियाँ",
     step2_valid_rows: "मान्य रिकॉर्ड",
     step2_dup_rows: "डुप्लिकेट पंक्तियाँ",
@@ -236,31 +236,31 @@ const TRANSLATIONS = {
     step3_opt_status: "पास / फेल स्थिति",
     step3_opt_pdf: "व्यक्तिगत प्रदर्शन रिपोर्ट PDF",
     step3_opt_force: "पुनः डाउनलोड करें (कैश बायपास)",
-    step3_start_btn: "▶ बल्क प्रोसेसिंग शुरू करें",
+    step3_start_btn: "बल्क प्रोसेसिंग शुरू करें",
 
     // Step 4
     step4_processing_title: "छात्रों का परिणाम संसाधित हो रहा है",
-    step4_cancel_btn: "⏹ प्रोसेसिंग रद्द करें",
+    step4_cancel_btn: "प्रोसेसिंग रद्द करें",
     step4_total: "कुल",
     step4_success: "सफल",
     step4_failed: "असफल",
     step4_skipped: "छोड़े गए",
     step4_stream_title: "लाइव परिणाम स्ट्रीम:",
-    step4_retry_failed_btn: "🔄 सभी असफल को पुनः प्रयास करें",
+    step4_retry_failed_btn: "सभी असफल को पुनः प्रयास करें",
 
     // Step 5
     step5_title: "परिणाम निर्यात और डाउनलोड करें",
     step5_desc: "सटीक गणना और मूल मार्कशीट डेटा",
-    step5_cons_title: "📊 समेकित एक्सेल",
+    step5_cons_title: "समेकित एक्सेल",
     step5_cons_desc: "छात्र विवरण, मूल्यांकित विषय, टॉपर रैंकिंग और कक्षा आंकड़ों वाली मास्टर शीट।",
     step5_cons_btn: "एक्सेल डाउनलोड करें (.xlsx)",
-    step5_subj_title: "📑 विषय-वार शीट्स",
+    step5_subj_title: "विषय-वार शीट्स",
     step5_subj_desc: "थ्योरी, प्रैक्टिकल और सेशनल विभाजन के साथ प्रत्येक विषय के लिए समर्पित टैब।",
     step5_subj_btn: "विषय-वार एक्सेल डाउनलोड करें",
-    step5_zip_title: "📂 मार्कशीट संग्रह",
+    step5_zip_title: "मार्कशीट संग्रह",
     step5_zip_desc: "सभी डाउनलोड की गई छात्र प्रोविजनल PDF मार्कशीट्स वाली ZIP फ़ाइल।",
     step5_zip_btn: "मार्कशीट डाउनलोड करें (.zip)",
-    step5_pkg_title: "📦 संपूर्ण पैकेज",
+    step5_pkg_title: "संपूर्ण पैकेज",
     step5_pkg_desc: "पूरा बंडल: समेकित एक्सेल, विषय शीट्स, PDF और सारांश रिपोर्ट।",
     step5_pkg_btn: "पूरा पैकेज डाउनलोड करें (.zip)",
     step5_retention_notice: "फ़ाइलें हमारी गोपनीयता नीति के तहत 30 मिनट के लिए सुरक्षित रखी जाती हैं।",
@@ -269,7 +269,7 @@ const TRANSLATIONS = {
     // User Guide
     guide_title: "विस्तृत उपयोगकर्ता मार्गदर्शिका",
     guide_subtitle: "छात्रों, शिक्षकों और कॉलेज प्रशासकों के लिए चरण-दर-चरण निर्देश",
-    guide_start_btn: "🚀 परिणाम प्रसंस्करण शुरू करें",
+    guide_start_btn: "परिणाम प्रसंस्करण शुरू करें",
     guide_step1_title: "चरण 1: अपनी एक्सेल फ़ाइल तैयार करें",
     guide_step2_title: "चरण 2: छात्र सूची अपलोड और पूर्वावलोकन करें",
     guide_step3_title: "चरण 3: विश्वविद्यालय परिणाम पोर्टल URL दर्ज करें",
@@ -301,6 +301,6 @@ const TRANSLATIONS = {
     history_col_actions: "कार्रवाई",
 
     // Offline Banner
-    offline_msg: "⚠️ आप वर्तमान में ऑफ़लाइन हैं। विश्वविद्यालय परिणाम प्रश्नों के लिए इंटरनेट कनेक्शन आवश्यक है।"
+    offline_msg: "आप वर्तमान में ऑफ़लाइन हैं। विश्वविद्यालय परिणाम प्रश्नों के लिए इंटरनेट कनेक्शन आवश्यक है।"
   }
 };

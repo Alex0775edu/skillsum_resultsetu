@@ -15,6 +15,26 @@ document.addEventListener("DOMContentLoaded", () => {
   // History storage key
   const HISTORY_STORAGE_KEY = "skillsum_resultsetu_history";
 
+  // Inline SVG icons (sprite defined once in index.html). No icon fonts, no dependencies.
+  function icon(name, extraClass) {
+    return '<svg class="icon' + (extraClass ? ' ' + extraClass : '') +
+      '" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-' + name + '"></use></svg>';
+  }
+  const ICONS = {
+    check: icon("check"),
+    alert: icon("alert-triangle"),
+    refresh: icon("refresh"),
+    shield: icon("shield-check"),
+    file: icon("file-text"),
+  };
+
+  // Update a button's label without wiping the icon that sits next to it.
+  function setBtnLabel(btn, text) {
+    if (!btn) return;
+    const label = btn.querySelector("[data-i18n], .btn-label");
+    if (label) { label.textContent = text; } else { btn.textContent = text; }
+  }
+
   // DOM Elements - Navigation & Views
   const navLinks = document.querySelectorAll(".nav-link[data-nav]");
   const allNavTriggers = document.querySelectorAll("[data-nav]");
@@ -290,7 +310,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (data.supported) {
         currentConnectorId = data.connector_id;
         portalStatusBox.className = "portal-status-box matched";
-        portalStatusIcon.textContent = "✓";
+        portalStatusIcon.innerHTML = ICONS.check;
         const fieldsList = data.required_fields.map(f => f.label).join(", ");
         portalStatusText.innerHTML = `
           <strong>${data.portal_name}:</strong> ${data.description}<br/>
@@ -299,7 +319,7 @@ document.addEventListener("DOMContentLoaded", () => {
       } else {
         currentConnectorId = null;
         portalStatusBox.className = "portal-status-box unsupported";
-        portalStatusIcon.textContent = "⚠";
+        portalStatusIcon.innerHTML = ICONS.alert;
         portalStatusText.innerHTML = `<strong>Unsupported Portal:</strong> ${data.message.replace(/\n/g, '<br/>')}`;
       }
     } catch (err) {
@@ -409,10 +429,10 @@ document.addEventListener("DOMContentLoaded", () => {
         previewNotice.textContent = `Showing first ${Math.min(10, rawJson.length)} rows (100% browser-local verification)`;
 
         dropzone.innerHTML = `
-          <div class="upload-icon" style="color: var(--success);">✓</div>
+          <div class="upload-icon" style="color: var(--success);">${ICONS.check}</div>
           <div class="upload-text"><strong>${file.name}</strong> loaded locally</div>
           <div class="upload-hint">Original file remains on your device &bull; Click to replace</div>
-          <div><span class="privacy-badge-local">🔒 Client-Side Local Parsing Complete</span></div>
+          <div><span class="privacy-badge-local">${ICONS.shield}<span>Client-Side Local Parsing Complete</span></span></div>
         `;
 
         uploadAnalysisPanel.style.display = "block";
@@ -447,7 +467,7 @@ document.addEventListener("DOMContentLoaded", () => {
       clientParsedStudents = null;
 
       dropzone.innerHTML = `
-        <div class="upload-icon" style="color: var(--success);">✓</div>
+        <div class="upload-icon" style="color: var(--success);">${ICONS.check}</div>
         <div class="upload-text"><strong>${d.filename}</strong> verified</div>
         <div class="upload-hint">Click or drop another file to replace</div>
       `;
@@ -468,7 +488,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (err) {
       alert("Error reading Excel spreadsheet: " + err.message);
       dropzone.innerHTML = `
-        <div class="upload-icon">📄</div>
+        <div class="upload-icon">${ICONS.file}</div>
         <div class="upload-text">Drag & drop your Excel file here, or click to browse</div>
       `;
     }
@@ -567,7 +587,7 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     btnStartBulk.disabled = true;
-    btnStartBulk.textContent = "Starting Bulk Processing...";
+    setBtnLabel(btnStartBulk, "Starting Bulk Processing...");
 
     try {
       let res, data;
@@ -653,7 +673,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (err) {
       alert("Processing error: " + err.message);
       btnStartBulk.disabled = false;
-      btnStartBulk.textContent = "▶ Start Bulk Processing";
+      setBtnLabel(btnStartBulk, "Start Bulk Processing");
     }
   }
 
@@ -664,7 +684,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!currentJobId) return;
       if (confirm("Are you sure you want to cancel the active processing session?")) {
         btnCancelProcess.disabled = true;
-        btnCancelProcess.textContent = "Cancelling...";
+        setBtnLabel(btnCancelProcess, "Cancelling...");
         try {
           await fetch(`/api/process/cancel/${currentJobId}`, { method: "POST" });
         } catch (e) {
@@ -680,7 +700,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (pollInterval) clearInterval(pollInterval);
     if (btnCancelProcess) {
       btnCancelProcess.disabled = false;
-      btnCancelProcess.textContent = "⏹ Cancel Processing";
+      setBtnLabel(btnCancelProcess, "Cancel Processing");
     }
 
     pollInterval = setInterval(async () => {
@@ -727,7 +747,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (job.status === "completed" || job.status === "failed" || job.status === "cancelled") {
           clearInterval(pollInterval);
           btnStartBulk.disabled = false;
-          btnStartBulk.textContent = "▶ Start Bulk Processing";
+          setBtnLabel(btnStartBulk, "Start Bulk Processing");
 
           // Save batch metadata to Local History
           recordLocalHistory({
@@ -768,7 +788,7 @@ document.addEventListener("DOMContentLoaded", () => {
       // Verification warning indicator
       let verifyBadge = "";
       if (r.verification_flags && r.verification_flags.length > 0) {
-        verifyBadge = ` <span class="badge badge-warn" title="${r.verification_flags.join('; ')}">⚠️ Review</span>`;
+        verifyBadge = ` <span class="badge badge-warn" title="${r.verification_flags.join('; ')}">${ICONS.alert}Review</span>`;
       }
 
       let pdfCell = "-";
@@ -778,7 +798,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       let actionCell = "-";
       if (r.status === "Failed") {
-        actionCell = `<button class="btn btn-secondary btn-sm btn-retry-single" data-enrollment="${r.enrollment}">🔄 Retry</button>`;
+        actionCell = `<button class="btn btn-secondary btn-sm btn-retry-single" data-enrollment="${r.enrollment}">${ICONS.refresh}<span class="btn-label">Retry</span></button>`;
       }
 
       tr.innerHTML = `
@@ -799,7 +819,7 @@ document.addEventListener("DOMContentLoaded", () => {
       btn.addEventListener("click", async () => {
         const enr = btn.getAttribute("data-enrollment");
         btn.disabled = true;
-        btn.textContent = "Retrying...";
+        setBtnLabel(btn, "Retrying...");
         try {
           await fetch(`/api/process/retry/${currentJobId}/${encodeURIComponent(enr)}`, { method: "POST" });
           startStatusPolling(currentJobId);
@@ -812,7 +832,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   btnRetryFailed.addEventListener("click", async () => {
     btnRetryFailed.disabled = true;
-    btnRetryFailed.textContent = "Retrying all...";
+    setBtnLabel(btnRetryFailed, "Retrying all...");
     try {
       await fetch(`/api/process/retry-failed/${currentJobId}`, { method: "POST" });
       startStatusPolling(currentJobId);
