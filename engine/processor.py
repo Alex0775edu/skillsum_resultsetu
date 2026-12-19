@@ -61,6 +61,7 @@ class ProcessingJob:
         self.next_index = 0  # next student index to process (resumable on serverless)
         self.last_progress_at = time.time()
         self.deadline = time.time() + MAX_JOB_RUNTIME_SECONDS
+        self.inflight = None  # (index, started_at) of the record being processed
         self.is_cancelled = False
         self.created_at = time.time()
         self.total = len(students)
@@ -243,6 +244,11 @@ class BatchProcessor:
         job = self.get_job(job_id)
         if not job or job.status != "queued":
             return False
+        # On a serverless host the background thread is frozen as soon as the
+        # response is sent, and a frozen thread that already claimed a record
+        # would stall the batch. There the poll drives the work instead.
+        if os.environ.get("VERCEL"):
+            return True
         self._dispatch()
         return True
 
@@ -540,12 +546,23 @@ class BatchProcessor:
             # Claim the next record atomically so a poll and a worker can never
             # process the same student twice.
             with job.lock:
+                # A worker frozen mid-record (serverless) leaves its claim
+                # behind; hand that record back so it is not silently lost.
+                if job.inflight and (time.time() - job.inflight[1]) > 20:
+                    job.next_index = min(job.next_index, job.inflight[0])
+                    job.inflight = None
                 if job.next_index >= len(job.students):
                     return
                 index = job.next_index
                 job.next_index += 1
+                job.inflight = (index, time.time())
             student = job.students[index]
-            self._process_one(job, index + 1, student, connector)
+            try:
+                self._process_one(job, index + 1, student, connector)
+            finally:
+                with job.lock:
+                    if job.inflight and job.inflight[0] == index:
+                        job.inflight = None
             handled += 1
             # Polite delay between requests to respect university servers
             time.sleep(0.2)
@@ -590,9 +607,10 @@ class BatchProcessor:
             job.last_progress_at = 0
         if (time.time() - job.last_progress_at) < 3.0:
             return job
-        return self._pump_locked(job)
+        return self._pump_locked(job, max_records=max_records, time_budget=time_budget)
 
-    def _pump_locked(self, job: ProcessingJob) -> Optional[ProcessingJob]:
+    def _pump_locked(self, job: ProcessingJob, max_records: int = 2,
+                     time_budget: float = 6.0) -> Optional[ProcessingJob]:
         if job.status != "running" or (time.time() - job.last_progress_at) < 3.0:
             return job
         connector = get_registry().get_by_id(job.connector_id)
@@ -612,7 +630,7 @@ class BatchProcessor:
             self._advance(job, connector, max_records=max_records, time_budget=time_budget)
         except Exception as e:
             job.add_log(f"Processing step error: {str(e)[:120]}")
-        if job.status == "running" and job.next_index >= len(job.students):
+        if job.status == "running" and job.next_index >= len(job.students) and not job.inflight:
             self._finish(job, connector)
         else:
             try:
