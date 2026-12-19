@@ -131,9 +131,9 @@ const TRANSLATIONS = {
     // Consent Modal
     consent_title: "Transparent Processing Consent",
     consent_p1: "Before proceeding to server-side query execution, please review our privacy data handling notice:",
-    consent_li1: "<strong>What leaves the browser:</strong> Only the student identifiers (Enrollment/Roll No and DOB) necessary to query the examination portal.",
+    consent_li1: "<strong>What leaves the browser:</strong> Only the identifiers the board needs (Enrollment/Roll No, DOB, and any board-specific field such as stream or district). Student names are not sent.",
     consent_li2: "<strong>Where requests go:</strong> Requests are dispatched directly to the official university result website matched above.",
-    consent_li3: "<strong>Temporary Storage:</strong> Result PDFs and generated spreadsheets are stored on the server for a maximum of 30 minutes (TTL) and then purged automatically.",
+    consent_li3: "<strong>Temporary Storage:</strong> Batch state and generated files expire 30 minutes after the batch starts and are then deleted.",
     consent_li4: "<strong>Zero Tracking:</strong> No student names or marks are recorded in permanent databases or server activity logs.",
     consent_accept_btn: "I Understand & Proceed",
     consent_cancel_btn: "Cancel",
@@ -282,9 +282,9 @@ const TRANSLATIONS = {
     // Consent Modal
     consent_title: "पारदर्शी प्रसंस्करण सहमति",
     consent_p1: "सर्वर-साइड निष्पादन शुरू करने से पहले, कृपया हमारे गोपनीयता डेटा प्रबंधन नोटिस की समीक्षा करें:",
-    consent_li1: "<strong>ब्राउज़र से क्या बाहर जाता है:</strong> केवल परीक्षा पोर्टल से परिणाम निकालने के लिए आवश्यक छात्र पहचानकर्ता (नामांकन/रोल नंबर और जन्मतिथि)।",
+    consent_li1: "<strong>ब्राउज़र से क्या बाहर जाता है:</strong> केवल वही जानकारी जो बोर्ड को चाहिए (नामांकन/रोल नंबर, जन्मतिथि, और बोर्ड-विशेष फ़ील्ड जैसे स्ट्रीम या ज़िला)। छात्रों के नाम नहीं भेजे जाते।",
     consent_li2: "<strong>अनुरोध कहाँ जाते हैं:</strong> अनुरोध सीधे ऊपर चुने गए आधिकारिक विश्वविद्यालय परिणाम वेबसाइट पर भेजे जाते हैं।",
-    consent_li3: "<strong>अस्थायी भंडारण:</strong> परिणाम PDF और एक्सेल स्प्रेडशीट सर्वर पर अधिकतम 30 मिनट तक संग्रहीत रहते हैं और फिर स्वतः हटा दिए जाते हैं।",
+    consent_li3: "<strong>अस्थायी भंडारण:</strong> बैच की स्थिति और बनी हुई फ़ाइलें बैच शुरू होने के 30 मिनट बाद समाप्त हो जाती हैं और फिर हटा दी जाती हैं।",
     consent_li4: "<strong>शून्य ट्रैकिंग:</strong> किसी भी स्थायी डेटाबेस या सर्वर लॉग में छात्रों के नाम या अंक कभी भी सहेजे नहीं जाते हैं।",
     consent_accept_btn: "मैं समझता हूँ और आगे बढ़ें",
     consent_cancel_btn: "रद्द करें",

@@ -132,7 +132,7 @@
           <div class="feature-icon-wrapper"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-shield-check"></use></svg></div>
           <div class="feature-title">Privacy-First Architecture</div>
           <div class="feature-desc">
-            Excel student lists are parsed locally in your browser. Student lists are not retained permanently, and temporary files expire automatically in 30 minutes.
+            Excel student lists are parsed locally in your browser. Only the enrollment number, date of birth and any board-specific field (stream, district, exam year) are sent to the server. Session data and generated files expire 30 minutes after the batch starts.
           </div>
         </div>
 
@@ -695,10 +695,10 @@
               Before processing starts, a transparent consent modal details the exact data lifecycle:
             </p>
             <ul>
-              <li>Only the enrollment number and DOB leave the browser to query the examination server.</li>
-              <li>Requests are sent directly to the official university website.</li>
+              <li>Only the enrollment number, DOB and any board-specific field the connector declares (stream, district, exam year) leave the browser. Student names are not sent.</li>
+              <li>The server queries the official university website on your behalf.</li>
               <li>No permanent database records are created.</li>
-              <li>Temporary exports are stored under a 30-minute Time-To-Live (TTL) expiration.</li>
+              <li>Session state and generated files expire 30 minutes after the batch starts.</li>
             </ul>
           </div>
 
@@ -846,9 +846,9 @@
             Results are structured into OpenPyXL workbooks with sanitized formula cells, competition rankings (1224), and summary statistics. Individual provisional performance reports are formatted using ReportLab.
           </p>
 
-          <h2>5. 30-Minute Automatic Purge</h2>
+          <h2>5. 30-Minute Retention</h2>
           <p>
-            Export packages are saved in a temporary session directory. A background cleaner loop purges all files after 30 minutes, ensuring strict privacy.
+            Batch state and generated exports are written to the job store (a local folder on a single-instance deployment, or a shared key-value cache with a 30-minute TTL when one is configured). Expiry is checked every time a session is read, so an expired batch is deleted even on a host where no background thread runs.
           </p>
         </div>
       </div>
@@ -1017,7 +1017,7 @@
               <span class="faq-chevron"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg></span>
             </div>
             <div class="faq-answer">
-              No permanent student records are stored. When using browser-local parsing, your original Excel spreadsheet is processed inside your browser. Query results and marksheets generated during a session are stored in a transient temporary directory with an automatic 30-minute time-to-live (TTL) expiration, after which they are permanently deleted.
+              No permanent student records are stored, and there is no database of students. When using browser-local parsing, your original Excel spreadsheet is processed inside your browser. Query results and marksheets generated during a session are kept in transient storage with a 30-minute expiry, after which they are deleted. A server-side fallback upload (only used when the browser cannot parse the file) expires after 15 minutes or when the batch starts.
             </div>
           </div>
 
@@ -1089,7 +1089,10 @@
 
           <h2>3. Temporary Storage & Automatic Deletion</h2>
           <p>
-            Generated export files (Excel sheets, PDF marksheets, and ZIP archives) are stored in transient server directories outside public static document roots. An automated background cleaner enforces a strict <strong>30-minute Time-To-Live (TTL) retention policy</strong>. All session files are automatically purged from disk upon expiration. You may also click "Start New Batch" to request immediate cleanup.
+            Generated export files (Excel sheets, PDF marksheets, and ZIP archives) are stored outside public static document roots and are reachable only with the batch's own access token. A <strong>30-minute retention policy</strong> applies: every stored batch and file carries a 30-minute expiry, expiry is enforced whenever the batch is read, and a cleaner thread also sweeps expired entries on hosts that keep a process alive. You may click "Start New Batch" to request immediate cleanup.
+          </p>
+          <p>
+            If your browser cannot parse the workbook locally, the fallback path uploads it to the server instead. That upload is kept in the same job store for at most 15 minutes and is deleted as soon as the batch starts.
           </p>
 
           <h2>4. Application Logging Practices</h2>
@@ -1225,21 +1228,22 @@
 
           <h2>2. Transient Processing Session</h2>
           <ul>
-            <li><strong>Location:</strong> Server temporary folder (<code>temp_storage/{job_id}/</code>).</li>
-            <li><strong>Contents:</strong> Generated provisional marksheet PDFs (<code>marksheets/*.pdf</code>) and exported Excel workbooks (<code>exports/*.xlsx</code>, <code>exports/*.zip</code>).</li>
-            <li><strong>Access Protection:</strong> Stored outside public static web roots; accessible only via validated session IDs (<code>job_id</code> sanitization guards against path traversal).</li>
+            <li><strong>Location:</strong> the job store. On a single-instance deployment that is a temporary folder (<code>temp_storage/{job_id}/</code>). When a shared store is configured, batch state and files live in that key-value store instead, because consecutive requests may otherwise reach different server instances.</li>
+            <li><strong>Contents:</strong> batch state, generated provisional marksheet PDFs and exported Excel/ZIP packages. Every stored item carries its own expiry.</li>
+            <li><strong>Access Protection:</strong> never inside the public static folder, and reachable only with the batch's random job id plus its separate access token (<code>job_id</code> sanitization guards against path traversal).</li>
           </ul>
 
-          <h2>3. 30-Minute Automatic Purge (TTL)</h2>
+          <h2>3. 30-Minute Retention (TTL)</h2>
           <ul>
-            <li><strong>Implementation:</strong> The backend <code>BatchProcessor</code> runs an active background daemon thread (<code>_retention_cleaner_loop</code>) every 60 seconds.</li>
-            <li><strong>Policy:</strong> Any session directory older than 30 minutes (<code>JOB_RETENTION_MINUTES = 30</code>) is completely deleted using <code>shutil.rmtree</code>.</li>
-            <li><strong>Manual Trigger:</strong> Users can release their storage immediately by clicking "Start New Batch" or triggering <code>DELETE /api/cleanup/{job_id}</code>.</li>
+            <li><strong>Enforcement:</strong> expiry is checked every time a batch is read, so an expired batch is never served even when no background thread is running. Every stored entry also carries a 30-minute expiry in the store itself.</li>
+            <li><strong>Cleaner:</strong> on a host that keeps a process alive, a background thread (<code>_retention_cleaner_loop</code>) additionally sweeps expired batches every 60 seconds.</li>
+            <li><strong>Policy:</strong> any batch older than 30 minutes (<code>JOB_RETENTION_MINUTES = 30</code>) is deleted with its generated files.</li>
+            <li><strong>Manual Trigger:</strong> users can release their storage immediately by clicking "Start New Batch" or triggering <code>DELETE /api/cleanup/{job_id}</code>.</li>
           </ul>
 
           <h2>4. Database Status</h2>
           <p>
-            The application operates with <strong>zero persistent database servers</strong> (no SQLite, PostgreSQL, MongoDB, or MySQL). All job state exists in active memory and volatile temporary directories during processing.
+            There is <strong>no database of students</strong>: no SQLite, PostgreSQL, MongoDB or MySQL is used, and no student record is kept after its batch expires. Batch state is transient by design and disappears with the 30-minute expiry. When the deployment configures a shared job store, that store holds only the batch's own state and generated files, with the same expiry.
           </p>
         </div>
       </div>
@@ -1375,9 +1379,9 @@
       <div class="modal-body">
         <p data-i18n="consent_p1">Before proceeding to server-side query execution, please review our privacy data handling notice:</p>
         <ul>
-          <li data-i18n="consent_li1"><strong>What leaves the browser:</strong> Only the student identifiers (Enrollment/Roll No and DOB) necessary to query the examination portal.</li>
+          <li data-i18n="consent_li1"><strong>What leaves the browser:</strong> Only the identifiers the board needs (Enrollment/Roll No, DOB, and any board-specific field such as stream or district). Student names are not sent.</li>
           <li data-i18n="consent_li2"><strong>Where requests go:</strong> Requests are dispatched directly to the official university result website matched above.</li>
-          <li data-i18n="consent_li3"><strong>Temporary Storage:</strong> Result PDFs and generated spreadsheets are stored on the server for a maximum of 30 minutes (TTL) and then purged automatically.</li>
+          <li data-i18n="consent_li3"><strong>Temporary Storage:</strong> Batch state and generated files expire 30 minutes after the batch starts and are then deleted.</li>
           <li data-i18n="consent_li4"><strong>Zero Tracking:</strong> No student names or marks are recorded in permanent databases or server activity logs.</li>
         </ul>
       </div>

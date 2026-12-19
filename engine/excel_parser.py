@@ -80,6 +80,33 @@ class ExcelParser:
             raise ValueError(f"The workbook has {len(df)} rows; the limit is {MAX_ROWS} records per run. Split it into smaller files.")
 
     @staticmethod
+    def normalise_dob(value: Any) -> str:
+        """Return a DD/MM/YYYY string, or the original text when unrecognised.
+
+        The format is decided by the text itself instead of a locale guess:
+        ``YYYY-MM-DD`` is year-first, everything else with two separators is
+        day-first (the convention on Indian board records). Pandas is only a
+        fallback, because its own day-first guess can silently swap month and
+        day on an ISO date.
+        """
+        text = str(value).strip()
+        if not text:
+            return ""
+        iso = re.match(r"^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})", text)
+        if iso:
+            return f"{int(iso.group(3)):02d}/{int(iso.group(2)):02d}/{iso.group(1)}"
+        dmy = re.match(r"^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$", text)
+        if dmy:
+            return f"{int(dmy.group(1)):02d}/{int(dmy.group(2)):02d}/{dmy.group(3)}"
+        try:
+            parsed = pd.to_datetime(text, dayfirst=True, errors="coerce")
+            if parsed is not None and not pd.isna(parsed):
+                return parsed.strftime("%d/%m/%Y")
+        except Exception:
+            pass
+        return text
+
+    @staticmethod
     def _normalize_name(name: Any) -> str:
         return re.sub(r"[^a-z0-9]", "", str(name).lower())
 
@@ -118,6 +145,8 @@ class ExcelParser:
         except Exception:
             raise ValueError("Could not read this workbook. Please upload a valid .xlsx or .xls file.")
 
+        if len(df.columns) == 0:
+            raise ValueError("This workbook has no columns. Add an Enrollment/Roll Number column and try again.")
         cls._check_shape(df)
         columns = [str(c).strip() for c in df.columns]
         df.columns = columns
@@ -269,14 +298,7 @@ class ExcelParser:
                     if isinstance(raw_dob, (datetime, pd.Timestamp)):
                         dob_val = raw_dob.strftime("%d/%m/%Y")
                     else:
-                        try:
-                            dt = pd.to_datetime(raw_dob, dayfirst=True, errors="coerce")
-                            if dt is not None and not pd.isna(dt):
-                                dob_val = dt.strftime("%d/%m/%Y")
-                            else:
-                                dob_val = str(raw_dob).strip()
-                        except Exception:
-                            dob_val = str(raw_dob).strip()
+                        dob_val = cls.normalise_dob(raw_dob)
 
             name_val = ""
             if name_col and name_col in df.columns and not pd.isna(row[name_col]):

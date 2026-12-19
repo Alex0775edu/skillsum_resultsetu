@@ -53,12 +53,31 @@ class StudentResult:
     is_verified: bool = True
     raw_data: Dict[str, Any] = field(default_factory=dict)
     pdf_path: str = ""
+    # Name of the marksheet inside the job store (the portable copy). The local
+    # path above only exists on the instance that generated it.
+    pdf_artifact: str = ""
     timestamp: str = ""
 
     def to_dict(self) -> Dict[str, Any]:
         data = asdict(self)
         data["subjects"] = [s.to_dict() if isinstance(s, SubjectMarks) else s for s in self.subjects]
         return data
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "StudentResult":
+        """Rebuild a result from its JSON form (used by the durable job store)."""
+        payload = dict(data or {})
+        subjects = []
+        for item in payload.pop("subjects", []) or []:
+            if isinstance(item, SubjectMarks):
+                subjects.append(item)
+            elif isinstance(item, dict):
+                known = {f for f in SubjectMarks.__dataclass_fields__}
+                subjects.append(SubjectMarks(**{k: v for k, v in item.items() if k in known}))
+        known_fields = {f for f in cls.__dataclass_fields__}
+        clean = {k: v for k, v in payload.items() if k in known_fields}
+        clean["subjects"] = subjects
+        return cls(**clean)
 
 
 class BaseConnector(ABC):

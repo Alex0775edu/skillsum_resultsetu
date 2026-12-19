@@ -9,6 +9,9 @@ document.addEventListener("DOMContentLoaded", () => {
   let currentJobId = null;
   let currentJobToken = "";
   let lastStartPayload = null;
+  // Idempotency key for the current batch: a restarted poll resumes the same
+  // server-side job instead of querying the portal all over again.
+  let currentClientJobKey = "";
   let pollInterval = null;
   let clientParsedStudents = null;
   let serverUploadId = null;
@@ -29,6 +32,15 @@ document.addEventListener("DOMContentLoaded", () => {
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+  }
+
+  function newClientJobKey() {
+    try {
+      if (window.crypto && typeof window.crypto.randomUUID === "function") {
+        return window.crypto.randomUUID().replace(/-/g, "");
+      }
+    } catch (e) { /* fall through */ }
+    return String(Date.now()) + Math.random().toString(16).slice(2, 10);
   }
 
   function withToken(url) {
@@ -336,7 +348,7 @@ document.addEventListener("DOMContentLoaded", () => {
         currentConnectorId = null;
         portalStatusBox.className = "portal-status-box unsupported";
         portalStatusIcon.innerHTML = ICONS.alert;
-        portalStatusText.innerHTML = `<strong>Unsupported Portal:</strong> ${data.message.replace(/\n/g, '<br/>')}`;
+        portalStatusText.innerHTML = `<strong>Unsupported Portal:</strong> ${escapeHtml(data.message).replace(/\n/g, '<br/>')}`;
       }
     } catch (err) {
       console.error("Portal validation notice:", err);
@@ -604,6 +616,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     btnStartBulk.disabled = true;
     setBtnLabel(btnStartBulk, "Starting Bulk Processing...");
+    currentClientJobKey = newClientJobKey();
 
     try {
       let res, data;
@@ -636,12 +649,11 @@ document.addEventListener("DOMContentLoaded", () => {
             }
           }
 
-          let nameVal = nameCol && r[nameCol] ? String(r[nameCol]).trim() : "";
-
+          // Only the fields the board needs leave the browser. The student
+          // name stays in the local file; the portal returns it with the result.
           studentPayload.push({
             enrollment: enrVal,
-            dob: dobVal,
-            name: nameVal
+            dob: dobVal
           });
         });
 
@@ -649,7 +661,8 @@ document.addEventListener("DOMContentLoaded", () => {
           portal_url: portalUrl,
           connector_id: currentConnectorId || "bteup",
           students: studentPayload,
-          options: options
+          options: options,
+          client_job_key: currentClientJobKey
         };
         res = await fetch("/api/process/start_direct", {
           method: "POST",
@@ -667,7 +680,8 @@ document.addEventListener("DOMContentLoaded", () => {
             dob: mapDob.value,
             name: mapName.value
           },
-          options: options
+          options: options,
+          client_job_key: currentClientJobKey
         };
         res = await fetch("/api/process/start", {
           method: "POST",
@@ -841,9 +855,9 @@ document.addEventListener("DOMContentLoaded", () => {
       if (r.status === "Success" || r.status === "Cached") {
         statusBadge = `<span class="badge badge-success">${r.status}</span>`;
       } else if (r.status === "Failed") {
-        statusBadge = `<span class="badge badge-fail" title="${r.error_message}">Failed</span>`;
+        statusBadge = `<span class="badge badge-fail" title="${escapeHtml(r.error_message)}">Failed</span>`;
       } else if (r.status === "Skipped") {
-        statusBadge = `<span class="badge badge-warn" title="${r.error_message}">Skipped</span>`;
+        statusBadge = `<span class="badge badge-warn" title="${escapeHtml(r.error_message)}">Skipped</span>`;
       }
 
       // Verification warning indicator
@@ -859,16 +873,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
       let actionCell = "-";
       if (r.status === "Failed") {
-        actionCell = `<button class="btn btn-secondary btn-sm btn-retry-single" data-enrollment="${r.enrollment}">${ICONS.refresh}<span class="btn-label">Retry</span></button>`;
+        actionCell = `<button class="btn btn-secondary btn-sm btn-retry-single" data-enrollment="${escapeHtml(r.enrollment)}">${ICONS.refresh}<span class="btn-label">Retry</span></button>`;
       }
 
       tr.innerHTML = `
         <td>${idx + 1}</td>
         <td><strong>${escapeHtml(r.enrollment)}</strong></td>
         <td>${escapeHtml(r.student_name || "-")}</td>
-        <td>${r.total_obtained ? `${r.total_obtained} / ${r.total_max}` : "-"}${verifyBadge}</td>
-        <td>${r.overall_percentage ? `${r.overall_percentage}%` : "-"}</td>
-        <td>${r.result_status || "-"}</td>
+        <td>${r.total_obtained ? `${escapeHtml(r.total_obtained)} / ${escapeHtml(r.total_max)}` : "-"}${verifyBadge}</td>
+        <td>${r.overall_percentage ? `${escapeHtml(r.overall_percentage)}%` : "-"}</td>
+        <td>${escapeHtml(r.result_status || "-")}</td>
         <td>${statusBadge}</td>
         <td>${pdfCell}</td>
         <td>${actionCell}</td>
