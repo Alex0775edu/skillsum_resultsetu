@@ -20,7 +20,7 @@ class DemoUniversityConnector(BaseConnector):
 
     id = "demo_university"
     name = "Standard University Examination Portal (Demo & Reference)"
-    default_url = "https://results.university.edu/semester/exam"
+    default_url = "demo://standard-university"
     description = (
         "Built-in reference connector with full multi-subject evaluation "
         "(Theory, Practical, Internal, Total). Ideal for testing bulk processing and exports."

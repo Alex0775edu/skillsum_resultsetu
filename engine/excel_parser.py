@@ -4,10 +4,19 @@ Duplicate Review, and Record Verification.
 """
 import io
 import re
+import zipfile
 from datetime import datetime
 from typing import Dict, List, Any, Optional, Tuple
 
 import pandas as pd
+
+# Hard limits that keep a hostile workbook from exhausting the server process.
+MAX_ROWS = 5000
+MAX_COLUMNS = 60
+MAX_ZIP_ENTRIES = 2000
+MAX_UNCOMPRESSED_BYTES = 80 * 1024 * 1024
+MAX_CELL_LENGTH = 200
+XLS_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 
 
 class ExcelParser:
@@ -35,6 +44,40 @@ class ExcelParser:
             "branch", "branch_name", "department", "course", "stream", "discipline"
         ]
     }
+
+    @staticmethod
+    def _guard_workbook(file_bytes: bytes, filename: str) -> None:
+        """Reject zip bombs, oversized workbooks and files that are not really
+        Excel before a parser touches them."""
+        if not file_bytes:
+            raise ValueError("The uploaded file is empty.")
+
+        if filename.lower().endswith(".xls"):
+            if not file_bytes.startswith(XLS_MAGIC):
+                raise ValueError("This file is not a valid .xls workbook. Save it as .xlsx and try again.")
+            return
+
+        if not file_bytes.startswith(b"PK"):
+            raise ValueError("This file is not a valid .xlsx workbook. Export it from Excel or Google Sheets and try again.")
+        try:
+            with zipfile.ZipFile(io.BytesIO(file_bytes)) as archive:
+                infos = archive.infolist()
+                if len(infos) > MAX_ZIP_ENTRIES:
+                    raise ValueError("This workbook has too many internal parts to process.")
+                total = sum(info.file_size for info in infos)
+                if total > MAX_UNCOMPRESSED_BYTES:
+                    raise ValueError("This workbook expands to more than 80 MB of data, which is too large to process.")
+                if "[Content_Types].xml" not in archive.namelist():
+                    raise ValueError("This file is not a valid .xlsx workbook.")
+        except zipfile.BadZipFile:
+            raise ValueError("This file is not a valid .xlsx workbook.")
+
+    @staticmethod
+    def _check_shape(df: "pd.DataFrame") -> None:
+        if len(df.columns) > MAX_COLUMNS:
+            raise ValueError(f"The workbook has {len(df.columns)} columns; the limit is {MAX_COLUMNS}. Keep only the columns you need.")
+        if len(df) > MAX_ROWS:
+            raise ValueError(f"The workbook has {len(df)} rows; the limit is {MAX_ROWS} records per run. Split it into smaller files.")
 
     @staticmethod
     def _normalize_name(name: Any) -> str:
@@ -66,17 +109,16 @@ class ExcelParser:
         Parse uploaded Excel file into dataframe and generate summary, preview,
         validation issues, and auto-detected mappings.
         """
+        cls._guard_workbook(file_bytes, filename)
         try:
             if filename.lower().endswith(".xls"):
                 df = pd.read_excel(io.BytesIO(file_bytes), engine="xlrd")
             else:
                 df = pd.read_excel(io.BytesIO(file_bytes), engine="openpyxl")
-        except Exception as e:
-            try:
-                df = pd.read_excel(io.BytesIO(file_bytes))
-            except Exception as ex:
-                raise ValueError(f"Failed to read Excel file: {str(ex)}")
+        except Exception:
+            raise ValueError("Could not read this workbook. Please upload a valid .xlsx or .xls file.")
 
+        cls._check_shape(df)
         columns = [str(c).strip() for c in df.columns]
         df.columns = columns
 
@@ -156,11 +198,16 @@ class ExcelParser:
         Extract clean student records using verified or user-mapped column names.
         Returns extracted student dicts and comprehensive validation statistics.
         """
-        if filename.lower().endswith(".xls"):
-            df = pd.read_excel(io.BytesIO(file_bytes), engine="xlrd")
-        else:
-            df = pd.read_excel(io.BytesIO(file_bytes), engine="openpyxl")
+        cls._guard_workbook(file_bytes, filename)
+        try:
+            if filename.lower().endswith(".xls"):
+                df = pd.read_excel(io.BytesIO(file_bytes), engine="xlrd")
+            else:
+                df = pd.read_excel(io.BytesIO(file_bytes), engine="openpyxl")
+        except Exception:
+            raise ValueError("Could not read this workbook. Please upload a valid .xlsx or .xls file.")
 
+        cls._check_shape(df)
         columns = [str(c).strip() for c in df.columns]
         df.columns = columns
 
@@ -197,7 +244,7 @@ class ExcelParser:
             if isinstance(raw_enr, float) and raw_enr.is_integer():
                 enrollment = str(int(raw_enr)).strip()
             else:
-                enrollment = str(raw_enr).strip()
+                enrollment = str(raw_enr).strip()[:MAX_CELL_LENGTH]
 
             if not enrollment or enrollment.lower() == "nan":
                 stats["empty"] += 1
@@ -233,15 +280,15 @@ class ExcelParser:
 
             name_val = ""
             if name_col and name_col in df.columns and not pd.isna(row[name_col]):
-                name_val = str(row[name_col]).strip()
+                name_val = str(row[name_col]).strip()[:MAX_CELL_LENGTH]
 
             father_val = ""
             if father_col and father_col in df.columns and not pd.isna(row[father_col]):
-                father_val = str(row[father_col]).strip()
+                father_val = str(row[father_col]).strip()[:MAX_CELL_LENGTH]
 
             branch_val = ""
             if branch_col and branch_col in df.columns and not pd.isna(row[branch_col]):
-                branch_val = str(row[branch_col]).strip()
+                branch_val = str(row[branch_col]).strip()[:MAX_CELL_LENGTH]
 
             records.append({
                 "row_index": row_num,

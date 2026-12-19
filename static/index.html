@@ -240,6 +240,62 @@
     <!-- 2. VIEW: PROCESS RESULTS (Main App Workflow) -->
     <section class="page-view" id="view-process">
       
+      <!-- Mode switch: bulk batch vs single result -->
+      <div class="mode-switch" role="tablist" aria-label="Processing mode">
+        <button class="mode-btn active" id="modeBtnBulk" role="tab" aria-selected="true" aria-controls="step1-card">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-layers"></use></svg>
+          <span>Bulk Processing</span>
+        </button>
+        <button class="mode-btn" id="modeBtnSingle" role="tab" aria-selected="false" aria-controls="singlePanel">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-target"></use></svg>
+          <span>Single Result</span>
+        </button>
+      </div>
+
+      <!-- SINGLE RESULT LOOKUP (no Excel file needed) -->
+      <div class="step-card" id="singlePanel" style="display: none;">
+        <div class="step-header">
+          <div class="step-number">1</div>
+          <div class="step-title">Single Result Lookup</div>
+          <div class="step-desc">Fetch one student's marksheet without an Excel file</div>
+        </div>
+
+        <div class="form-group">
+          <label for="singlePortalSelect">Result Portal</label>
+          <select id="singlePortalSelect"></select>
+          <div class="input-with-button" style="margin-top: 0.5rem;">
+            <input type="url" id="singlePortalUrl" placeholder="https://result.bteexam.com/even/main/rollno.aspx" />
+            <button class="btn btn-primary" id="btnSingleValidate">Validate Portal</button>
+          </div>
+          <div class="quick-links">
+            <span class="quick-links-title">Quick Select:</span>
+            <button class="btn-pill" id="singleQuickBteup" data-url="https://result.bteexam.com/even/main/rollno.aspx">BTEUP Official Portal</button>
+            <button class="btn-pill" id="singleQuickDemo" data-url="demo://standard-university">Standard University (Demo &amp; Testing)</button>
+          </div>
+        </div>
+
+        <div id="singlePortalStatus" class="portal-status-box" style="display: none;">
+          <div><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-info"></use></svg></div>
+          <div>
+            <strong id="singlePortalName">Portal</strong>
+            <div id="singlePortalStatusText" style="font-size: 0.8rem; opacity: 0.85;"></div>
+          </div>
+        </div>
+
+        <div class="form-grid" id="singleFields"></div>
+
+        <div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <button class="btn btn-primary" id="btnSingleFetch">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-play"></use></svg>
+            <span>Fetch Result</span>
+          </button>
+          <button class="btn btn-secondary" id="btnSingleReset" style="display: none;">Clear</button>
+        </div>
+
+        <div id="singleStatusLine" style="margin-top: 0.75rem; font-size: 0.85rem; color: var(--text-muted);"></div>
+        <div id="singleResultPanel" style="margin-top: 1rem;"></div>
+      </div>
+
       <!-- STEP 1: Portal URL -->
       <div class="step-card active" id="step1-card">
         <div class="step-header">
@@ -263,7 +319,7 @@
           <div class="quick-links">
             <span class="quick-links-title" data-i18n="step1_quick_title">Quick Select:</span>
             <button class="btn-pill" id="btnQuickBteup" data-url="https://result.bteexam.com/even/main/rollno.aspx" data-i18n="step1_bteup_btn">BTEUP Official Portal</button>
-            <button class="btn-pill" id="btnQuickDemo" data-url="https://results.university.edu/semester/exam" data-i18n="step1_demo_btn">Standard University (Demo & Testing)</button>
+            <button class="btn-pill" id="btnQuickDemo" data-url="demo://standard-university" data-i18n="step1_demo_btn">Standard University (Demo & Testing)</button>
           </div>
         </div>
 
@@ -834,7 +890,7 @@
                 Standardized mock university examination portal designed for verification, automated testing, and development.
               </p>
               <div style="font-size: 0.8rem; font-family: monospace; color: var(--text-muted); background: var(--bg-subtle); padding: 0.35rem 0.5rem; border-radius: 4px;">
-                results.university.edu
+                demo://standard-university
               </div>
             </div>
           </div>
@@ -1404,5 +1460,6 @@
   </footer>
 
   <script src="/static/js/app.js"></script>
+  <script src="/static/js/single.js"></script>
 </body>
 </html>

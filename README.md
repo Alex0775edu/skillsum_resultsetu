@@ -169,7 +169,7 @@ python -m unittest test_suite.py
    - Portal: `https://result.bteexam.com/even/main/rollno.aspx`
    - Required Fields: Enrollment Number, Date of Birth.
 2. **Standard University Demo Portal**:
-   - URL: `https://results.university.edu/semester/exam`
+   - URL: `demo://standard-university` (offline demo connector, no network)
    - Required Fields: Enrollment / Roll Number.
    - Purpose: Multi-subject reference portal for testing, evaluation, and grading verification.
 
@@ -208,6 +208,56 @@ A [`vercel.json`](vercel.json) configuration is included for deploying the API r
 - **Runtime files** go to the platform temp directory (`/tmp`) because the deployment filesystem is read-only. Locally the project keeps its own `temp_storage/` folder.
 - **Job progress**: serverless hosts freeze background threads once a response is sent, so each status poll also advances the running job by a couple of records. The same code path runs unchanged on a normal server, where the worker thread does the work on its own.
 - **Portal scraping needs a browser.** Vercel's Python runtime has no Chrome or ChromeDriver, so the BTEUP connector cannot run there; the built-in demo portal works fully. For live scraping, run the app on a long-running container or VM (Docker, Railway, Render, Fly.io, EC2) with Chrome installed, or point Selenium at a remote WebDriver service such as Browserless.
+
+---
+
+## 🛡️ Production notes (security, limits, concurrency)
+
+### Job isolation
+- Each batch gets a 32-character random `job_id` **and** a separate `job_token`. Status, downloads, retries, cancellation and cleanup all require the token (`?token=` or `X-Job-Token`), so one visitor can never read, cancel or delete another visitor's batch.
+- Results live in a per-job directory under the runtime storage root, keyed by the unguessable job id. No two jobs share a path.
+- Job state is dropped after `JOB_RETENTION_MINUTES` (30) and that expiry is enforced on read, not only by the cleaner thread.
+
+### Abuse controls
+- Per-client limits (per source IP): 30 batch starts/minute and 200/hour, 40 single lookups/minute, 12 uploads/minute, 300 status polls/minute, 900 API calls/minute overall.
+- At most 5 active batches per client and 12 running jobs per process; a saturated process answers `429` instead of queuing work forever.
+- Request bodies are capped before they are read (2 MB JSON, 5 MB upload), a batch is capped at `MAX_STUDENTS_PER_JOB` (default 1000, env-configurable), and a workbook is capped at 5000 rows / 60 columns / 80 MB uncompressed.
+- Uploads are checked as real workbooks first (zip structure, entry count, uncompressed size, `.xls` magic bytes), so a zip bomb is rejected before a parser touches it.
+
+### SSRF
+- Portal URLs must be HTTP(S) with a hostname: raw IP literals, `localhost`, `*.internal`, `*.local`, embedded credentials and unusual ports are refused, and any resolved address must be public.
+- A connector may only open the hostnames it declares in `PORTAL_HOST_ALLOWLIST` (`bteup` → `bteexam.com`, `bteup.ac.in`, `bteup.org`, `bteup.in`). The BTEUP connector re-checks the final URL after navigation, so a redirect cannot move it to another host.
+
+### Transport / browser
+- No CORS wildcard: the SPA is same-origin and no `Access-Control-Allow-Origin` is emitted.
+- Every response carries `Content-Security-Policy` (`script-src 'self'`), `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy` and `Permissions-Policy`.
+- API responses never include server filesystem paths; internal exceptions are logged server-side and returned as a generic message.
+- `/docs`, `/redoc` and `/openapi.json` are disabled in production builds.
+
+### Concurrency: pick a host that keeps state
+A batch job lives in the process memory and on local disk. That is correct and fast on **one long-running instance** (verified: 50 concurrent demo batches, 250 records, all isolated and complete). On **multi-instance serverless** (Vercel) each request may land on a different instance, so a poll can 404 and the batch is lost — measured: 20 concurrent batches on Vercel, 0 completed. Vercel is fine for the UI, validation and the demo, but for public multi-user use run ResultSetu on a single container (Railway, Render, Fly.io, a VPS) or add a shared job store (Redis/Upstash). The UI recovers once automatically when a session is lost, then asks the user to start again.
+
+### Single result lookup
+`POST /api/lookup/start` runs a one-record batch through the same connector, validation, rate limits and token model:
+
+```json
+{
+  "portal_url": "https://result.bteexam.com/even/main/rollno.aspx",
+  "connector_id": "bteup",
+  "student": { "enrollment": "2101234567", "dob": "01/01/2005" },
+  "options": { "download_pdf": true }
+}
+```
+
+It returns `job_id` + `job_token`; poll `/api/process/status/{job_id}?token=...` exactly like a bulk run. The UI exposes it as the **Single Result** tab, and the form fields come from the connector's `required_fields`, so a new connector needs no UI work.
+
+### Verifying a deployment
+
+```bash
+python tests/production_check.py --base https://your-deployment.example
+```
+
+43 checks: headers, SSRF blocks, token isolation, download integrity, upload hardening, rate limits, single lookup and a 20-batch concurrency run.
 
 ---
 

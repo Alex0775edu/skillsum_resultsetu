@@ -442,9 +442,34 @@ class BTEUPConnector(BaseConnector):
 
         target_url = portal_url.strip() if portal_url else self.default_url
 
+        from engine.security import validate_portal_for_connector
+
+        # Only official portal domains may be opened by this connector. This is
+        # the last line of defence against a URL that slipped past the API
+        # validation (for example a value restored from an old request).
+        allowed, why = validate_portal_for_connector(target_url, self.id)
+        if not allowed:
+            result.status = "Failed"
+            result.error_message = f"Blocked portal URL: {why}"
+            return result
+
         try:
             self._dismiss_any_alert()
             self._driver.get(target_url)
+
+            # A public page can redirect anywhere; re-check where we landed.
+            final_url = ""
+            try:
+                final_url = self._driver.current_url or ""
+            except Exception:
+                final_url = ""
+            if final_url:
+                allowed_final, why_final = validate_portal_for_connector(final_url, self.id)
+                if not allowed_final:
+                    result.status = "Failed"
+                    result.error_message = "The portal redirected to a host this connector is not allowed to open."
+                    return result
+
             self._dismiss_datepicker()
 
             enrollment_input = self._find_first(self.ENROLLMENT_SELECTORS)

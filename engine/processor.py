@@ -4,11 +4,11 @@ Manages background job queues, privacy-conscious logging, automated TTL retentio
 and export generation.
 """
 import os
+import secrets
 import shutil
 import threading
 import time
-import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Dict, List, Any, Optional
 
 from connectors.base import BaseConnector, StudentResult
@@ -37,9 +37,15 @@ class ProcessingJob:
         connector_id: str,
         students: List[Dict[str, Any]],
         options: Dict[str, Any],
-        storage_dir: str
+        storage_dir: str,
+        client_key: str = ""
     ):
         self.job_id = sanitize_job_id(job_id)
+        # Capability token: whoever holds it may read this job. It never appears
+        # in logs, URLs printed by the server, or another user's responses.
+        self.access_token = secrets.token_urlsafe(32)
+        self.client_key = client_key
+        self.lock = threading.Lock()
         self.portal_url = portal_url
         self.connector_id = connector_id
         self.students = students
@@ -51,9 +57,10 @@ class ProcessingJob:
         os.makedirs(self.pdf_dir, exist_ok=True)
         os.makedirs(self.exports_dir, exist_ok=True)
 
-        self.status = "queued"  # queued, running, completed, cancelled, expired
+        self.status = "queued"  # queued, running, completed, cancelled, expired, failed
         self.next_index = 0  # next student index to process (resumable on serverless)
         self.last_progress_at = time.time()
+        self.deadline = time.time() + MAX_JOB_RUNTIME_SECONDS
         self.is_cancelled = False
         self.created_at = time.time()
         self.total = len(students)
@@ -101,7 +108,19 @@ class ProcessingJob:
         end = self.end_time or time.time()
         return round(end - self.start_time, 1)
 
+    def expires_at_iso(self) -> str:
+        expires = datetime.now() + timedelta(minutes=JOB_RETENTION_MINUTES)
+        return expires.strftime("%Y-%m-%dT%H:%M:%S")
+
     def to_dict(self) -> Dict[str, Any]:
+        results = []
+        for r in self.results.values():
+            item = r.to_dict()
+            # Never expose server filesystem paths or connector raw payloads
+            item.pop("pdf_path", None)
+            item.pop("raw_data", None)
+            item["has_pdf"] = bool(r.pdf_path)
+            results.append(item)
         return {
             "job_id": self.job_id,
             "portal_url": self.portal_url,
@@ -116,11 +135,22 @@ class ProcessingJob:
             "elapsed_seconds": self.get_elapsed_seconds(),
             "current_display": self.current_display,
             "recent_logs": self.logs[-15:],
-            "results": [r.to_dict() for r in self.results.values()],
+            "results": results,
+            "expires_at": self.expires_at_iso(),
             "files": {
                 k: bool(v and os.path.exists(v)) for k, v in self.generated_files.items()
             }
         }
+
+
+MAX_JOB_RUNTIME_SECONDS = 15 * 60
+MAX_JOBS_IN_MEMORY = 250
+# Jobs that may be queued or running at once. Work above MAX_WORKER_THREADS
+# waits in the queue instead of failing, so a burst of users slows down rather
+# than getting errors.
+MAX_ACTIVE_JOBS = 100
+MAX_WORKER_THREADS = 32
+MAX_ACTIVE_JOBS_PER_CLIENT = 5
 
 
 class BatchProcessor:
@@ -131,6 +161,7 @@ class BatchProcessor:
         os.makedirs(self.base_storage_dir, exist_ok=True)
         self.jobs: Dict[str, ProcessingJob] = {}
         self._lock = threading.Lock()
+        self._running_workers = 0
 
         # Start background automatic TTL cleaner
         self._cleaner_thread = threading.Thread(target=self._retention_cleaner_loop, daemon=True)
@@ -151,17 +182,41 @@ class BatchProcessor:
             for jid in expired_ids:
                 self.cleanup_job(jid)
 
+    def job_count(self) -> int:
+        with self._lock:
+            return len(self.jobs)
+
+    def active_job_count(self) -> int:
+        with self._lock:
+            return sum(1 for j in self.jobs.values() if j.status in ("queued", "running"))
+
+    def can_accept_job(self, client_key: str = "") -> bool:
+        """Back-pressure: refuse new work when the process is saturated."""
+        with self._lock:
+            if len(self.jobs) >= MAX_JOBS_IN_MEMORY:
+                return False
+            active = [j for j in self.jobs.values() if j.status in ("queued", "running")]
+            if len(active) >= MAX_ACTIVE_JOBS:
+                return False
+            if client_key:
+                mine = [j for j in active if j.client_key == client_key]
+                if len(mine) >= MAX_ACTIVE_JOBS_PER_CLIENT:
+                    return False
+        return True
+
     def create_job(
         self,
         portal_url: str,
         connector_id: str,
         students: List[Dict[str, Any]],
-        options: Dict[str, Any]
+        options: Dict[str, Any],
+        client_key: str = ""
     ) -> ProcessingJob:
-        raw_id = str(uuid.uuid4())[:8]
-        job_id = sanitize_job_id(raw_id)
+        # 24 random bytes -> 32 url-safe characters. Guessing a live job id is
+        # not feasible, and the access token is a second, independent secret.
+        job_id = sanitize_job_id(secrets.token_urlsafe(24))
         job_dir = os.path.join(self.base_storage_dir, job_id)
-        job = ProcessingJob(job_id, portal_url, connector_id, students, options, job_dir)
+        job = ProcessingJob(job_id, portal_url, connector_id, students, options, job_dir, client_key)
 
         with self._lock:
             self.jobs[job_id] = job
@@ -174,25 +229,54 @@ class BatchProcessor:
         except Exception:
             return None
         with self._lock:
-            return self.jobs.get(clean_id)
+            job = self.jobs.get(clean_id)
+        if job is None:
+            return None
+        # Retention is enforced on read, not only by the cleaner thread, so an
+        # expired session is never served on hosts where the thread is frozen.
+        if (time.time() - job.created_at) > JOB_RETENTION_MINUTES * 60:
+            self.cleanup_job(clean_id)
+            return None
+        return job
 
     def start_job(self, job_id: str) -> bool:
         job = self.get_job(job_id)
-        if not job or job.status == "running":
+        if not job or job.status != "queued":
             return False
-
-        worker_thread = threading.Thread(
-            target=self._run_job_worker,
-            args=(job,),
-            daemon=True
-        )
-        worker_thread.start()
+        self._dispatch()
         return True
+
+    def _dispatch(self) -> None:
+        """Start queued jobs while worker slots are free."""
+        while True:
+            with self._lock:
+                if self._running_workers >= MAX_WORKER_THREADS:
+                    return
+                candidate = None
+                for job in sorted(self.jobs.values(), key=lambda item: item.created_at):
+                    if job.status == "queued":
+                        candidate = job
+                        break
+                if candidate is None:
+                    return
+                candidate.status = "running"
+                self._running_workers += 1
+            threading.Thread(target=self._worker_entry, args=(candidate,), daemon=True).start()
+
+    def _worker_entry(self, job: ProcessingJob) -> None:
+        try:
+            self._run_job_worker(job)
+        except Exception as exc:
+            job.add_log(f"Worker error: {str(exc)[:120]}")
+        finally:
+            with self._lock:
+                self._running_workers = max(0, self._running_workers - 1)
+            self._dispatch()
 
     def cancel_job(self, job_id: str) -> bool:
         """Cancel an in-flight bulk processing job."""
         job = self.get_job(job_id)
-        if not job or job.status != "running":
+        if not job or job.status not in ("queued", "running"):
             return False
         job.is_cancelled = True
         job.status = "cancelled"
@@ -218,6 +302,10 @@ class BatchProcessor:
             return False
 
         def _retry_worker():
+            with job.lock:
+                _retry_body()
+
+        def _retry_body():
             job.status = "running"
             masked = self._mask_id(enrollment)
             job.add_log(f"Retrying single student record ({masked})")
@@ -276,6 +364,10 @@ class BatchProcessor:
         ]
 
         def _retry_all_worker():
+            with job.lock:
+                _retry_all_body()
+
+        def _retry_all_body():
             job.status = "running"
             job.add_log(f"Retrying all {len(failed_students)} failed records...")
             registry = get_registry()
@@ -326,6 +418,16 @@ class BatchProcessor:
         return True
 
     def _run_job_worker(self, job: ProcessingJob) -> None:
+        """Run the worker under the job lock so a status poll can never advance
+        the same job in parallel with this thread."""
+        if not job.lock.acquire(blocking=False):
+            return
+        try:
+            self._run_job_worker_locked(job)
+        finally:
+            job.lock.release()
+
+    def _run_job_worker_locked(self, job: ProcessingJob) -> None:
         """Main bulk processing loop with privacy-safe activity logging."""
         job.status = "running"
         job.start_time = time.time()
@@ -426,6 +528,13 @@ class BatchProcessor:
                 job.add_log("Processing cancelled by user request.")
                 job.status = "cancelled"
                 return
+            if time.time() > job.deadline:
+                job.status = "failed"
+                job.add_log(
+                    "Job stopped after reaching the maximum run time "
+                    f"({MAX_JOB_RUNTIME_SECONDS // 60} minutes). Process fewer records per run."
+                )
+                return
             if max_records is not None and handled >= max_records:
                 return
             if time_budget is not None and handled and (time.time() - started) >= time_budget:
@@ -468,9 +577,26 @@ class BatchProcessor:
         at a time. When a real worker thread is making progress this is a no-op.
         """
         job = self.get_job(job_id)
-        if not job or job.status != "running":
+        if not job or job.status not in ("queued", "running"):
             return job
+        if job.status == "queued":
+            # No worker is attached to this job on this instance; the poll
+            # becomes the worker (serverless hosts freeze background threads).
+            job.status = "running"
+            job.last_progress_at = 0
         if (time.time() - job.last_progress_at) < 3.0:
+            return job
+        # One pump at a time per job: two concurrent polls must never process
+        # the same record twice or race on the counters.
+        if not job.lock.acquire(blocking=False):
+            return job
+        try:
+            return self._pump_locked(job)
+        finally:
+            job.lock.release()
+
+    def _pump_locked(self, job: ProcessingJob) -> Optional[ProcessingJob]:
+        if job.status != "running" or (time.time() - job.last_progress_at) < 3.0:
             return job
         connector = get_registry().get_by_id(job.connector_id)
         if not connector:
@@ -553,9 +679,10 @@ class BatchProcessor:
             return False
         with self._lock:
             job = self.jobs.pop(clean_id, None)
-            if job and os.path.exists(job.storage_dir):
-                shutil.rmtree(job.storage_dir, ignore_errors=True)
-                return True
+        storage_dir = job.storage_dir if job else os.path.join(self.base_storage_dir, clean_id)
+        if os.path.exists(storage_dir):
+            shutil.rmtree(storage_dir, ignore_errors=True)
+            return True
         return False
 
 

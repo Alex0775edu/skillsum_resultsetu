@@ -1548,3 +1548,73 @@ footer {
   transition: transform 0.2s ease;
 }
 .faq-item.open .faq-chevron .icon { transform: rotate(180deg); }
+
+
+/* --- Mode switch (Bulk / Single) --- */
+.mode-switch {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  margin-bottom: 1.25rem;
+  border-radius: 999px;
+  background: #F3EDE3;
+  border: 1px solid #E8DCCB;
+}
+
+.mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 1.1rem;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #6B5B4E;
+  font-size: 0.88rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.mode-btn .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.mode-btn:hover {
+  color: #3E2723;
+}
+
+.mode-btn.active {
+  background: #3E2723;
+  color: #FFF9F0;
+}
+
+.mode-btn:focus-visible {
+  outline: 2px solid #3E2723;
+  outline-offset: 2px;
+}
+
+/* --- Single lookup field grid --- */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.75rem 1rem;
+  margin-top: 1rem;
+}
+
+.form-grid .form-group {
+  margin-bottom: 0;
+}
+
+@media (max-width: 640px) {
+  .mode-switch {
+    width: 100%;
+  }
+  .mode-btn {
+    flex: 1;
+    justify-content: center;
+    padding: 0.5rem 0.6rem;
+  }
+}

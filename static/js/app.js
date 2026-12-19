@@ -7,6 +7,8 @@ document.addEventListener("DOMContentLoaded", () => {
   let currentLanguage = localStorage.getItem("app_lang") || "en";
   let currentConnectorId = "bteup";
   let currentJobId = null;
+  let currentJobToken = "";
+  let lastStartPayload = null;
   let pollInterval = null;
   let clientParsedStudents = null;
   let serverUploadId = null;
@@ -20,6 +22,20 @@ document.addEventListener("DOMContentLoaded", () => {
     return '<svg class="icon' + (extraClass ? ' ' + extraClass : '') +
       '" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-' + name + '"></use></svg>';
   }
+  function escapeHtml(value) {
+    return String(value === null || value === undefined ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function withToken(url) {
+    if (!currentJobToken) return url;
+    return url + (url.indexOf("?") >= 0 ? "&" : "?") + "token=" + encodeURIComponent(currentJobToken);
+  }
+
   const ICONS = {
     check: icon("check"),
     alert: icon("alert-triangle"),
@@ -629,32 +645,34 @@ document.addEventListener("DOMContentLoaded", () => {
           });
         });
 
+        lastStartPayload = {
+          portal_url: portalUrl,
+          connector_id: currentConnectorId || "bteup",
+          students: studentPayload,
+          options: options
+        };
         res = await fetch("/api/process/start_direct", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            portal_url: portalUrl,
-            connector_id: currentConnectorId || "bteup",
-            students: studentPayload,
-            options: options
-          })
+          body: JSON.stringify(lastStartPayload)
         });
 
       } else {
+        lastStartPayload = {
+          upload_id: serverUploadId,
+          portal_url: portalUrl,
+          connector_id: currentConnectorId || "bteup",
+          column_mapping: {
+            enrollment: mapEnrollment.value,
+            dob: mapDob.value,
+            name: mapName.value
+          },
+          options: options
+        };
         res = await fetch("/api/process/start", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            upload_id: serverUploadId,
-            portal_url: portalUrl,
-            connector_id: currentConnectorId || "bteup",
-            column_mapping: {
-              enrollment: mapEnrollment.value,
-              dob: mapDob.value,
-              name: mapName.value
-            },
-            options: options
-          })
+          body: JSON.stringify(lastStartPayload)
         });
       }
 
@@ -664,6 +682,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       currentJobId = data.job_id;
+      currentJobToken = data.job_token || "";
 
       step4Card.style.display = "block";
       step4Card.scrollIntoView({ behavior: "smooth" });
@@ -686,7 +705,7 @@ document.addEventListener("DOMContentLoaded", () => {
         btnCancelProcess.disabled = true;
         setBtnLabel(btnCancelProcess, "Cancelling...");
         try {
-          await fetch(`/api/process/cancel/${currentJobId}`, { method: "POST" });
+          await fetch(withToken(`/api/process/cancel/${currentJobId}`), { method: "POST" });
         } catch (e) {
           console.error("Cancellation notice:", e);
         }
@@ -703,10 +722,52 @@ document.addEventListener("DOMContentLoaded", () => {
       setBtnLabel(btnCancelProcess, "Cancel Processing");
     }
 
+    let lostPolls = 0;
+
+    async function restartLostJob() {
+      if (!lastStartPayload) return false;
+      try {
+        const again = await fetch("/api/process/start_direct", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(lastStartPayload)
+        });
+        if (!again.ok) return false;
+        const againData = await again.json();
+        if (!againData.success || !againData.job_id) return false;
+        currentJobId = againData.job_id;
+        currentJobToken = againData.job_token || "";
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
     pollInterval = setInterval(async () => {
       try {
-        const res = await fetch(`/api/process/status/${jobId}`);
+        const res = await fetch(withToken(`/api/process/status/${jobId}`));
+        if (res.status === 404) {
+          lostPolls += 1;
+          if (lostPolls === 1) {
+            const restarted = await restartLostJob();
+            if (restarted) {
+              clearInterval(pollInterval);
+              startStatusPolling(currentJobId, portalUrl);
+              return;
+            }
+          }
+          if (lostPolls >= 3) {
+            clearInterval(pollInterval);
+            currentStatusBadge.textContent = "SESSION LOST";
+            currentStatusBadge.className = "badge badge-fail";
+            btnStartBulk.disabled = false;
+            setBtnLabel(btnStartBulk, "Start Bulk Processing");
+            alert("This batch was lost because the server restarted mid-run. Please click Start Bulk Processing again.");
+          }
+          return;
+        }
         if (!res.ok) return;
+        lostPolls = 0;
 
         const data = await res.json();
         const job = data.job;
@@ -788,12 +849,12 @@ document.addEventListener("DOMContentLoaded", () => {
       // Verification warning indicator
       let verifyBadge = "";
       if (r.verification_flags && r.verification_flags.length > 0) {
-        verifyBadge = ` <span class="badge badge-warn" title="${r.verification_flags.join('; ')}">${ICONS.alert}Review</span>`;
+        verifyBadge = ` <span class="badge badge-warn" title="${escapeHtml(r.verification_flags.join('; '))}">${ICONS.alert}Review</span>`;
       }
 
       let pdfCell = "-";
-      if (r.pdf_path) {
-        pdfCell = `<a href="/api/download/${currentJobId}/pdf?enrollment=${encodeURIComponent(r.enrollment)}" target="_blank" class="btn btn-secondary btn-sm">View PDF</a>`;
+      if (r.has_pdf) {
+        pdfCell = `<a href="${escapeHtml(withToken(`/api/download/${currentJobId}/pdf?enrollment=${encodeURIComponent(r.enrollment)}`))}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">View PDF</a>`;
       }
 
       let actionCell = "-";
@@ -803,8 +864,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
       tr.innerHTML = `
         <td>${idx + 1}</td>
-        <td><strong>${r.enrollment}</strong></td>
-        <td>${r.student_name || "-"}</td>
+        <td><strong>${escapeHtml(r.enrollment)}</strong></td>
+        <td>${escapeHtml(r.student_name || "-")}</td>
         <td>${r.total_obtained ? `${r.total_obtained} / ${r.total_max}` : "-"}${verifyBadge}</td>
         <td>${r.overall_percentage ? `${r.overall_percentage}%` : "-"}</td>
         <td>${r.result_status || "-"}</td>
@@ -821,7 +882,7 @@ document.addEventListener("DOMContentLoaded", () => {
         btn.disabled = true;
         setBtnLabel(btn, "Retrying...");
         try {
-          await fetch(`/api/process/retry/${currentJobId}/${encodeURIComponent(enr)}`, { method: "POST" });
+          await fetch(withToken(`/api/process/retry/${currentJobId}/${encodeURIComponent(enr)}`), { method: "POST" });
           startStatusPolling(currentJobId);
         } catch (e) {
           alert("Retry launch failed: " + e.message);
@@ -834,7 +895,7 @@ document.addEventListener("DOMContentLoaded", () => {
     btnRetryFailed.disabled = true;
     setBtnLabel(btnRetryFailed, "Retrying all...");
     try {
-      await fetch(`/api/process/retry-failed/${currentJobId}`, { method: "POST" });
+      await fetch(withToken(`/api/process/retry-failed/${currentJobId}`), { method: "POST" });
       startStatusPolling(currentJobId);
     } catch (e) {
       alert("Bulk retry failed: " + e.message);
@@ -844,17 +905,17 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   function setupExportLinks(jobId) {
-    btnDownloadConsolidated.href = `/api/download/${jobId}/consolidated_excel`;
-    btnDownloadSubjectWise.href = `/api/download/${jobId}/subject_excel`;
-    btnDownloadMarksheetsZip.href = `/api/download/${jobId}/marksheets_zip`;
-    btnDownloadCompleteZip.href = `/api/download/${jobId}/complete_zip`;
+    btnDownloadConsolidated.href = withToken(`/api/download/${jobId}/consolidated_excel`);
+    btnDownloadSubjectWise.href = withToken(`/api/download/${jobId}/subject_excel`);
+    btnDownloadMarksheetsZip.href = withToken(`/api/download/${jobId}/marksheets_zip`);
+    btnDownloadCompleteZip.href = withToken(`/api/download/${jobId}/complete_zip`);
   }
 
   btnResetApp.addEventListener("click", async () => {
     if (confirm("Reset current batch and clear session files?")) {
       if (currentJobId) {
         try {
-          await fetch(`/api/cleanup/${currentJobId}`, { method: "DELETE" });
+          await fetch(withToken(`/api/cleanup/${currentJobId}`), { method: "DELETE" });
         } catch (e) {}
       }
       window.location.reload();
