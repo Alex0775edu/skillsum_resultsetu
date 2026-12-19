@@ -121,12 +121,30 @@
       const label = document.createElement("label");
       label.setAttribute("for", inputId);
       label.textContent = field.label + (field.required ? "" : " (optional)");
-      const input = document.createElement("input");
-      input.type = "text";
-      input.id = inputId;
-      input.dataset.key = field.key;
-      input.autocomplete = "off";
-      input.placeholder = field.key === "dob" ? "DD/MM/YYYY" : "";
+      let input;
+      if (field.type === "select" && Array.isArray(field.options) && field.options.length) {
+        input = document.createElement("select");
+        input.id = inputId;
+        input.dataset.key = field.key;
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = "Select " + field.label;
+        input.appendChild(placeholder);
+        field.options.forEach((opt) => {
+          const option = document.createElement("option");
+          option.value = opt.value;
+          option.textContent = opt.label;
+          input.appendChild(option);
+        });
+        if (field.options.length === 1) input.value = field.options[0].value;
+      } else {
+        input = document.createElement("input");
+        input.type = "text";
+        input.id = inputId;
+        input.dataset.key = field.key;
+        input.autocomplete = "off";
+        input.placeholder = field.key === "dob" ? "DD/MM/YYYY" : "";
+      }
       group.appendChild(label);
       group.appendChild(input);
       fieldsHost.appendChild(group);
@@ -201,8 +219,8 @@
   // --- Lookup run ---------------------------------------------------------
   function collectStudent() {
     const student = {};
-    fieldsHost.querySelectorAll("input[data-key]").forEach((input) => {
-      student[input.dataset.key] = input.value.trim();
+    fieldsHost.querySelectorAll("input[data-key], select[data-key]").forEach((input) => {
+      student[input.dataset.key] = String(input.value || "").trim();
     });
     return student;
   }
@@ -289,7 +307,7 @@
 
   async function startLookup() {
     const student = collectStudent();
-    if (!student.enrollment) {
+    if (!student.enrollment && !student.roll_number) {
       setStatus("Enrollment / roll number is required.", "error");
       return;
     }

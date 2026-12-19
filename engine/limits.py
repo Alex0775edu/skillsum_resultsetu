@@ -53,6 +53,7 @@ RULES = {
     "start": (30, 60),          # job creation per client (a campus NAT shares one IP)
     "start_hourly": (200, 3600),
     "lookup": (40, 60),         # single-result lookups per client
+    "lookup_rollonly": (10, 60),  # boards that need only a roll number (no DOB)
     "upload": (12, 60),
     "status": (300, 60),        # polling once a second stays well inside this
     "download": (90, 60),

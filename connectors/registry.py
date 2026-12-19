@@ -7,6 +7,8 @@ from urllib.parse import urlparse
 from .base import BaseConnector
 from .bteup_connector import BTEUPConnector
 from .demo_connector import DemoUniversityConnector
+from .rbse_connector import RBSEConnector
+from .upmsp_connector import UPMSPConnector
 
 
 class ConnectorRegistry:
@@ -17,6 +19,8 @@ class ConnectorRegistry:
         # Register standard connectors
         self.register(BTEUPConnector())
         self.register(DemoUniversityConnector())
+        self.register(RBSEConnector())
+        self.register(UPMSPConnector())
 
     def register(self, connector: BaseConnector) -> None:
         self._connectors[connector.id] = connector

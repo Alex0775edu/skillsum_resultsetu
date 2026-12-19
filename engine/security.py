@@ -58,6 +58,8 @@ BLOCKED_HOST_SUFFIXES = (
 # A connector that never opens a network connection (demo) needs no entry.
 PORTAL_HOST_ALLOWLIST = {
     "bteup": ("bteexam.com", "bteup.ac.in", "bteup.org", "bteup.in"),
+    "rbse": ("rajeduboard.rajasthan.gov.in",),
+    "upmsp": ("upmsp.edu.in",),
 }
 
 ALLOWED_PORTS = {None, 80, 443, 8080, 8443}

@@ -211,6 +211,21 @@ A [`vercel.json`](vercel.json) configuration is included for deploying the API r
 
 ---
 
+## 🎓 Supported boards
+
+| Connector | Result | Identifier | Notes |
+| --- | --- | --- | --- |
+| `bteup` | BTEUP diploma, sem/annual | Enrollment + DOB | Plain HTTP POST to the ASP.NET form; no browser |
+| `rbse` | RBSE 2026 (Sr. Sec Science/Commerce/Arts, Secondary, Praveshika, CWSN streams) | Stream + roll number | Plain HTTP POST to `Roll_Output.asp`; no captcha |
+| `upmsp` | UPMSP High School (10th) & Intermediate (12th) | Class + district + exam year + roll number | Captcha read from the page's own hidden field; the site sits behind a Cloudflare bot check that server requests cannot pass, so the connector says so instead of hanging |
+| `demo_university` | Offline demo | Enrollment | No network; used for tests and the UI demo |
+
+Every connector that touches a board server goes through a small process-wide
+semaphore (2-3 concurrent) with a minimum gap between calls, so a bulk run never
+floods a government portal. Boards that need only a roll number (RBSE, UPMSP)
+also get a tighter per-client lookup limit, because any roll number would
+otherwise be queryable by anyone.
+
 ## 🛡️ Production notes (security, limits, concurrency)
 
 ### Job isolation

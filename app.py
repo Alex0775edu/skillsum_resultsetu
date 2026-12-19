@@ -249,7 +249,9 @@ def _clean_students(students: List[Dict[str, Any]]) -> List[Dict[str, str]]:
     for raw in students:
         if not isinstance(raw, dict):
             continue
-        enrollment = str(raw.get("enrollment", "")).strip()[:MAX_FIELD_LENGTH]
+        # A board may identify a student by roll number instead of an
+        # enrollment number; either one is the record key.
+        enrollment = str(raw.get("enrollment") or raw.get("roll_number") or "").strip()[:MAX_FIELD_LENGTH]
         if not enrollment:
             continue
         clean_students.append({
@@ -258,6 +260,11 @@ def _clean_students(students: List[Dict[str, Any]]) -> List[Dict[str, str]]:
             "name": str(raw.get("name", "")).strip()[:MAX_FIELD_LENGTH],
             "father_name": str(raw.get("father_name", "")).strip()[:MAX_FIELD_LENGTH],
             "branch": str(raw.get("branch", "")).strip()[:MAX_FIELD_LENGTH],
+            "roll_number": str(raw.get("roll_number") or enrollment).strip()[:40],
+            "stream": str(raw.get("stream", "")).strip()[:20],
+            "class_level": str(raw.get("class_level", "")).strip()[:4],
+            "district": str(raw.get("district", "")).strip()[:8],
+            "exam_year": str(raw.get("exam_year", "")).strip()[:4],
         })
     return clean_students
 
@@ -516,8 +523,17 @@ def start_single_lookup(req: SingleLookupRequest, request: Request):
         raise HTTPException(status_code=400, detail="Unknown connector requested.")
 
     cleaned = _clean_students([req.student])
-    if not cleaned:
+    if not cleaned or not (cleaned[0].get("enrollment") or cleaned[0].get("roll_number")):
         raise HTTPException(status_code=400, detail="An enrollment or roll number is required.")
+
+    if req.connector_id in ("rbse", "upmsp"):
+        allowed, retry_after = rate_check("lookup_rollonly", _client_ip(request))
+        if not allowed:
+            raise HTTPException(
+                status_code=429,
+                detail="Too many roll-number lookups from this network. Please wait a minute.",
+                headers={"Retry-After": str(retry_after)},
+            )
 
     for field in connector.required_fields:
         if field.get("required") and not cleaned[0].get(field.get("key", ""), ""):
