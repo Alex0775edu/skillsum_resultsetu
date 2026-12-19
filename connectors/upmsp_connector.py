@@ -367,8 +367,8 @@ class UPMSPConnector(BaseConnector):
                 ):
                     result.status = "Failed"
                     result.error_message = (
-                        "UPMSP's site is behind a Cloudflare bot check that a server request cannot pass "
-                        "(it needs a real browser session). Open the portal in your own browser to see the result."
+                        f"UPMSP's site answered HTTP {page_response.status_code} with a Cloudflare bot check "
+                        "that a server request cannot pass. Open the portal in your own browser to see the result."
                     )
                     return result
 
@@ -409,7 +409,7 @@ class UPMSPConnector(BaseConnector):
             if posted.status_code in (403, 429) or any(marker in posted.text.lower() for marker in BLOCK_MARKERS):
                 result.status = "Failed"
                 result.error_message = (
-                    "UPMSP's site blocked the request with a Cloudflare challenge. "
+                    f"UPMSP's site answered HTTP {posted.status_code} with a Cloudflare challenge. "
                     "Open the portal in your own browser to see the result."
                 )
                 return result
