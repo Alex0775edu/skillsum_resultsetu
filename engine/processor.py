@@ -18,6 +18,15 @@ from engine.security import sanitize_job_id
 from .exporter import ResultExporter
 
 
+def _browser_hint(message: str) -> str:
+    """Explain the common serverless failure mode in plain words."""
+    lowered = message.lower()
+    if "driver" in lowered or "chrome" in lowered or "browser" in lowered:
+        return ("This server has no browser installed, so live portal scraping cannot run here. "
+                "Use the demo portal, or run the app locally / on a host with Chrome available.")
+    return "The portal connector could not start. Check the portal URL and try again."
+
+
 class ProcessingJob:
     """Represents a bulk processing session."""
 
@@ -331,6 +340,19 @@ class BatchProcessor:
 
         try:
             connector.initialize()
+        except Exception as e:
+            job.status = "failed"
+            job.add_log(f"Could not start the portal connector: {str(e)[:140]}")
+            job.add_log(_browser_hint(str(e)))
+            job.end_time = time.time()
+            job.current_display = ""
+            try:
+                connector.cleanup()
+            except Exception:
+                pass
+            return
+
+        try:
             job.add_log(f"Connected to portal handler: {connector.name}")
             self._advance(job, connector)
         except Exception as e:
@@ -431,7 +453,7 @@ class BatchProcessor:
         except Exception as exp_err:
             job.add_log(f"Export generation notice: {str(exp_err)}")
 
-        if not job.is_cancelled:
+        if not job.is_cancelled and job.status != "failed":
             job.status = "completed"
         job.add_log(
             f"Job finished in {job.get_elapsed_seconds()}s. "
@@ -457,6 +479,13 @@ class BatchProcessor:
             return job
         try:
             connector.initialize()
+        except Exception as e:
+            job.status = "failed"
+            job.add_log(f"Could not start the portal connector: {str(e)[:140]}")
+            job.add_log(_browser_hint(str(e)))
+            return job
+
+        try:
             self._advance(job, connector, max_records=max_records, time_budget=time_budget)
         except Exception as e:
             job.add_log(f"Processing step error: {str(e)[:120]}")
