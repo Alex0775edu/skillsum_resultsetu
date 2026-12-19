@@ -1,27 +1,139 @@
 """
 BTEUP (Board of Technical Education Uttar Pradesh) Result Portal Connector.
-Preserves all functionality of the original result.py automation while cleanly
-adapting to the BaseConnector interface.
+
+The portal is a plain ASP.NET WebForms page: one GET returns the form with
+``__VIEWSTATE`` / ``__EVENTVALIDATION`` hidden fields, and one POST with the
+enrollment number, the date of birth and the submit button returns the
+marksheet as static HTML. No JavaScript runs to build the result, so this
+connector uses plain HTTP (requests) and needs no browser at all.
+
+Verified against the live portal: the POST response contains the institute,
+branch, student and father name, the semester/roll numbers, every paper with
+maximum/minimum/obtained marks and credits, the grand total and the result
+line, all inside the served HTML.
+
+Because this talks to a government portal, requests are serialised through a
+small global semaphore with a polite delay, so a bulk run never fires dozens
+of parallel queries at the board's servers.
 """
+import html as html_lib
 import os
 import re
+import threading
 import time
-from base64 import b64decode
 from datetime import datetime
-from typing import List, Dict, Any, Optional
+from html.parser import HTMLParser
+from typing import Any, Dict, List, Optional, Tuple
 
-import pandas as pd
-from selenium import webdriver
-from selenium.common.exceptions import NoSuchElementException, TimeoutException, WebDriverException
-from selenium.webdriver.common.by import By
-from selenium.webdriver.chrome.options import Options
-from selenium.webdriver.support.ui import WebDriverWait
+import requests
 
 from .base import BaseConnector, StudentResult, SubjectMarks
 
+USER_AGENT = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/120.0 Safari/537.36"
+)
+
+# Never more than this many BTEUP requests in flight, process-wide.
+PORTAL_CONCURRENCY = int(os.environ.get("BTEUP_CONCURRENCY", "3"))
+_REQUEST_GATE = threading.Semaphore(max(1, PORTAL_CONCURRENCY))
+_MIN_GAP_SECONDS = float(os.environ.get("BTEUP_MIN_GAP_SECONDS", "0.8"))
+_last_request_at = 0.0
+_gap_lock = threading.Lock()
+
+REQUEST_TIMEOUT = (10, 35)
+MAX_RETRIES = 2
+
+NOT_FOUND_MARKERS = (
+    "no record found",
+    "record not found",
+    "invalid enrollment",
+    "invalid roll",
+    "please enter valid",
+    "not exist",
+)
+
+
+class _TableCollector(HTMLParser):
+    """Collect every <table> as a list of rows of cell texts."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.tables: List[List[List[str]]] = []
+        self._table_stack: List[List[List[str]]] = []
+        self._row: Optional[List[str]] = None
+        self._cell: Optional[List[str]] = None
+
+    def handle_starttag(self, tag, attrs):
+        tag = tag.lower()
+        if tag == "table":
+            self._table_stack.append([])
+        elif tag == "tr" and self._table_stack:
+            self._row = []
+        elif tag in ("td", "th") and self._row is not None:
+            self._cell = []
+        elif tag == "br" and self._cell is not None:
+            self._cell.append(" ")
+
+    def handle_endtag(self, tag):
+        tag = tag.lower()
+        if tag in ("td", "th") and self._cell is not None and self._row is not None:
+            self._row.append(_clean("".join(self._cell)))
+            self._cell = None
+        elif tag == "tr" and self._row is not None and self._table_stack:
+            if self._row:
+                self._table_stack[-1].append(self._row)
+            self._row = None
+        elif tag == "table" and self._table_stack:
+            table = self._table_stack.pop()
+            if self._table_stack:
+                # Nested table: flatten its rows into the parent
+                self._table_stack[-1].extend(table)
+            else:
+                self.tables.append(table)
+
+    def handle_data(self, data):
+        if self._cell is not None:
+            self._cell.append(data)
+
+
+def _clean(text: str) -> str:
+    text = html_lib.unescape(str(text)).replace("\xa0", " ")
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _table_rows(html: str) -> List[List[List[str]]]:
+    parser = _TableCollector()
+    try:
+        parser.feed(html)
+        parser.close()
+    except Exception:
+        pass
+    # The portal's markup is not always balanced: flush whatever is still open
+    # instead of dropping every table.
+    while parser._table_stack:
+        table = parser._table_stack.pop()
+        if parser._table_stack:
+            parser._table_stack[-1].extend(table)
+        elif table:
+            parser.tables.append(table)
+    return parser.tables
+
+
+def _field(rows: List[List[str]], label: str) -> str:
+    """Return the value that follows a label cell (label/value table layout)."""
+    wanted = label.lower()
+    for row in rows:
+        for idx, cell in enumerate(row):
+            if wanted in cell.lower():
+                for nxt in row[idx + 1:]:
+                    if nxt and nxt.lower() != wanted:
+                        return nxt
+    return ""
+
 
 class BTEUPConnector(BaseConnector):
-    """Connector for BTEUP result website."""
+    """Connector for the BTEUP result portal (plain HTTP, no browser)."""
 
     id = "bteup"
     name = "Board of Technical Education Uttar Pradesh (BTEUP)"
@@ -59,42 +171,8 @@ class BTEUPConnector(BaseConnector):
             "type": "text",
             "required": False,
             "synonyms": ["name", "student_name", "student name", "candidate_name"]
-        }
+        },
     ]
-
-    ENROLLMENT_SELECTORS = [
-        (By.ID, "txtRollNo"),
-        (By.NAME, "txtRollNo"),
-        (By.NAME, "enrollment"),
-        (By.ID, "enrollment"),
-        (By.NAME, "rollno"),
-        (By.ID, "rollno"),
-    ]
-    DOB_SELECTORS = [
-        (By.ID, "txt_dob"),
-        (By.NAME, "txt_dob"),
-        (By.NAME, "dob"),
-        (By.ID, "dob"),
-    ]
-    SUBMIT_SELECTORS = [
-        (By.ID, "btnSave"),
-        (By.NAME, "btnSave"),
-        (By.ID, "submit"),
-        (By.NAME, "submit"),
-        (By.XPATH, "//button[@type='submit']"),
-        (By.XPATH, "//input[@type='submit']"),
-    ]
-
-    ENROLLMENT_KEYWORDS = [
-        "enrollment", "enrolment", "enrollment no", "roll", "rollno", "roll no",
-        "roll number", "registration", "reg", "student id", "studentid", "enr"
-    ]
-    DOB_KEYWORDS = ["dob", "date of birth", "birth", "birthdate", "dateofbirth"]
-    SUBMIT_KEYWORDS = ["show result", "submit", "search", "view", "show", "result", "proceed", "go"]
-
-    def __init__(self, headless: bool = True):
-        self._headless = headless
-        self._driver: Optional[webdriver.Chrome] = None
 
     def can_handle(self, url: str) -> bool:
         if not url:
@@ -105,302 +183,184 @@ class BTEUPConnector(BaseConnector):
         ])
 
     def initialize(self) -> None:
-        if self._driver is not None:
-            return
-
-        chrome_options = Options()
-        if self._headless:
-            chrome_options.add_argument("--headless=new")
-        else:
-            chrome_options.add_argument("--start-maximized")
-        chrome_options.add_argument("--disable-gpu")
-        chrome_options.add_argument("--window-size=1920,1080")
-        chrome_options.add_argument("--no-sandbox")
-        chrome_options.add_argument("--disable-dev-shm-usage")
-        # Suppress logging
-        chrome_options.add_argument("--log-level=3")
-
-        self._driver = webdriver.Chrome(options=chrome_options)
-        self._driver.set_page_load_timeout(30)
+        """No browser or long-lived session to start."""
 
     def cleanup(self) -> None:
-        if self._driver:
-            try:
-                self._driver.quit()
-            except Exception:
-                pass
-            self._driver = None
+        """Nothing to release."""
 
-    # --- Preserved helper methods from result.py ---
+    # --- helpers ---------------------------------------------------------
 
     @staticmethod
     def format_dob(value: Any) -> Optional[str]:
-        if pd.isna(value) or value is None:
+        if value is None:
             return None
-        if isinstance(value, (datetime, pd.Timestamp)):
-            return value.strftime("%d/%m/%Y")
-        try:
-            dt = pd.to_datetime(value, dayfirst=True, errors="coerce")
-            if dt is not None and not pd.isna(dt):
-                return dt.strftime("%d/%m/%Y")
-        except Exception:
-            pass
-        val_str = str(value).strip()
-        return val_str if val_str else None
+        text = str(value).strip()
+        if not text or text.lower() == "nan":
+            return None
+        # Already DD/MM/YYYY
+        if re.match(r"^\d{2}/\d{2}/\d{4}$", text):
+            return text
+        # DD-MM-YYYY or DD.MM.YYYY
+        m = re.match(r"^(\d{1,2})[-.](\d{1,2})[-.](\d{4})$", text)
+        if m:
+            return f"{int(m.group(1)):02d}/{int(m.group(2)):02d}/{m.group(3)}"
+        # YYYY-MM-DD
+        m = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})$", text)
+        if m:
+            return f"{int(m.group(3)):02d}/{int(m.group(2)):02d}/{m.group(1)}"
+        return text
 
     @staticmethod
     def safe_filename(text: str) -> str:
         return "".join(ch for ch in str(text) if ch.isalnum() or ch in ("_", "-"))
 
-    def _dismiss_any_alert(self) -> Optional[str]:
-        try:
-            alert = self._driver.switch_to.alert
-            text = alert.text
-            alert.accept()
-            return text
-        except Exception:
-            return None
+    @staticmethod
+    def _throttle() -> None:
+        global _last_request_at
+        with _gap_lock:
+            wait = _MIN_GAP_SECONDS - (time.time() - _last_request_at)
+            if wait > 0:
+                time.sleep(wait)
+            _last_request_at = time.time()
 
-    def _dismiss_datepicker(self) -> None:
-        try:
-            self._driver.execute_script(
-                """
-                const selectors = [
-                    '.datepicker', '.datepicker-days', '.ui-datepicker',
-                    '.datetimepicker', '.day', '.modal-backdrop'
-                ];
-                for (const sel of selectors) {
-                    document.querySelectorAll(sel).forEach(el => {
-                        el.style.display = 'none';
-                        el.style.visibility = 'hidden';
-                        el.remove();
-                    });
-                }
-                """
-            )
-        except Exception:
-            pass
+    @staticmethod
+    def _hidden_fields(html: str) -> Dict[str, str]:
+        fields: Dict[str, str] = {}
+        for name in ("__VIEWSTATE", "__VIEWSTATEGENERATOR", "__EVENTVALIDATION"):
+            m = re.search(r'id="%s"[^>]*value="([^"]*)"' % name, html) or \
+                re.search(r'name="%s"[^>]*value="([^"]*)"' % name, html)
+            if m:
+                fields[name] = m.group(1)
+        return fields
 
-    def _find_first(self, selectors):
-        for by, value in selectors:
-            try:
-                elem = self._driver.find_element(by, value)
-                if elem.is_displayed():
-                    return elem
-            except NoSuchElementException:
+    # --- parsing ---------------------------------------------------------
+
+    def _parse_result(self, html: str, student: Dict[str, Any]) -> StudentResult:
+        result = StudentResult(
+            enrollment=str(student.get("enrollment") or "").strip(),
+            student_name=str(student.get("name") or "").strip(),
+            timestamp=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        )
+
+        lowered = html.lower()
+        if any(marker in lowered for marker in NOT_FOUND_MARKERS):
+            result.status = "Failed"
+            result.error_message = "The portal has no result for this enrollment number and date of birth."
+            return result
+
+        tables = _table_rows(html)
+        if not tables:
+            result.status = "Failed"
+            result.error_message = "The portal returned a page without any result table."
+            return result
+
+        flat_rows: List[List[str]] = [row for table in tables for row in table]
+
+        institute = _field(flat_rows, "institute name")
+        branch = _field(flat_rows, "branch name")
+        student_cell = _field(flat_rows, "student name")
+        father = ""
+        if "father name" in student_cell.lower():
+            parts = re.split(r"father\s*name\s*:?", student_cell, flags=re.I)
+            student_cell = parts[0]
+            father = parts[1].strip(" :") if len(parts) > 1 else ""
+
+        if not student_cell and not institute:
+            result.status = "Failed"
+            result.error_message = "Could not read the student details from the portal response."
+            return result
+
+        result.student_name = _clean(student_cell) or result.student_name
+        result.father_name = _clean(father)
+        result.institute = institute
+        result.branch = branch
+
+        # Semester / roll numbers appear as "semester : 03 -- roll No 2537..."
+        semester = ""
+        rolls = re.findall(r"semester\s*:\s*(\d+)\s*--\s*roll\s*no\.?\s*(\w+)", html, re.I)
+        if rolls:
+            semester = "/".join(sorted({r[0] for r in rolls}))
+            result.roll_number = rolls[-1][1]
+        if not semester:
+            m = re.search(r"(\d{2})\s*Semster", branch, re.I)
+            semester = m.group(1) if m else ""
+        result.semester = semester
+
+        m = re.search(r"(even|odd)\s+semester\s+marks?\s*sheet\s*result\s*([A-Za-z0-9\-]+)", html, re.I)
+        if m:
+            result.exam_session = f"{m.group(1).upper()} {m.group(2)}"
+
+        # Paper rows: 6-digit code, name, max, min, obtained, credit max, credit obt
+        subjects: List[SubjectMarks] = []
+        seen_codes = set()
+        for row in flat_rows:
+            if len(row) < 5:
                 continue
-        return None
-
-    def _element_text(self, element) -> str:
-        parts = []
-        for attr in ["id", "name", "placeholder", "aria-label", "title", "value"]:
-            val = element.get_attribute(attr)
-            if val:
-                parts.append(val)
-        try:
-            label = self._driver.execute_script(
-                """
-                const el = arguments[0];
-                let text = "";
-                if (el.labels && el.labels.length) {
-                    text = Array.from(el.labels).map(l => l.innerText).join(" ");
-                }
-                if (!text) {
-                    const wrap = el.closest('label');
-                    if (wrap) text = wrap.innerText;
-                }
-                return text || "";
-                """,
-                element,
-            )
-            if label:
-                parts.append(label)
-        except Exception:
-            pass
-        return " ".join(parts).lower()
-
-    def _find_best_input(self, keywords, prefer_date=False, prefer_number=False, exclude=None):
-        exclude = exclude or []
-        try:
-            inputs = self._driver.find_elements(
-                By.XPATH,
-                "//input[not(@type) or @type='text' or @type='tel' or @type='number' or @type='date']"
-            )
-        except Exception:
-            return None
-
-        best = None
-        best_score = 0
-        for el in inputs:
-            try:
-                if exclude and el in exclude:
-                    continue
-                if not el.is_displayed():
-                    continue
-            except Exception:
+            code = row[0].strip()
+            if not re.match(r"^\d{5,7}$", code) or code in seen_codes:
                 continue
-
-            text = self._element_text(el)
-            score = 0
-            for kw in keywords:
-                if kw in text:
-                    score += 1
-
-            el_type = (el.get_attribute("type") or "").lower()
-            if prefer_date and el_type == "date":
-                score += 2
-            if prefer_number and el_type in ("number", "tel"):
-                score += 1
-
-            if score > best_score:
-                best = el
-                best_score = score
-        return best
-
-    def _find_best_submit(self):
-        candidates = []
-        try:
-            candidates.extend(self._driver.find_elements(By.XPATH, "//button"))
-            candidates.extend(self._driver.find_elements(By.XPATH, "//input[@type='submit' or @type='button']"))
-        except Exception:
-            return None
-
-        best = None
-        best_score = 0
-        for el in candidates:
-            try:
-                if not el.is_displayed():
-                    continue
-                text = (el.text or "").lower()
-                for attr in ["id", "name", "value", "aria-label", "title"]:
-                    val = el.get_attribute(attr)
-                    if val:
-                        text += " " + val.lower()
-
-                score = sum(1 for kw in self.SUBMIT_KEYWORDS if kw in text)
-                if score > best_score:
-                    best = el
-                    best_score = score
-            except Exception:
+            numbers = []
+            for cell in row[2:]:
+                try:
+                    numbers.append(float(cell.replace(",", "")))
+                except ValueError:
+                    numbers.append(None)
+            if len(numbers) < 3 or numbers[0] is None or numbers[2] is None:
                 continue
-        return best
+            seen_codes.add(code)
+            maximum, minimum, obtained = numbers[0], numbers[1], numbers[2]
+            status = "PASS"
+            if minimum is not None and obtained < minimum:
+                status = "FAIL"
+            subjects.append(SubjectMarks(
+                code=code,
+                name=row[1],
+                total_max=maximum,
+                total_obtained=obtained,
+                percentage=round((obtained / maximum) * 100, 2) if maximum else None,
+                status=status,
+            ))
 
-    def _set_input_value(self, element, value: str) -> None:
-        try:
-            element.clear()
-        except Exception:
-            pass
-        try:
-            element.send_keys(value)
-        except Exception:
-            pass
-        try:
-            current = element.get_attribute("value") or ""
-            if current.strip() != value.strip():
-                self._driver.execute_script("arguments[0].value = arguments[1];", element, value)
-        except Exception:
-            pass
+        result.subjects = subjects
 
-    def _safe_click(self, element) -> bool:
-        try:
-            element.click()
-            return True
-        except Exception:
-            pass
-        try:
-            self._driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", element)
-            time.sleep(0.2)
-            self._driver.execute_script("arguments[0].click();", element)
-            return True
-        except Exception:
-            pass
-        try:
-            self._driver.execute_script(
-                "arguments[0].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));",
-                element,
-            )
-            return True
-        except Exception:
-            return False
+        # Grand total and result line live after the tables
+        text = _clean(re.sub(r"<[^>]+>", " ", html_lib.unescape(html)))
+        m = re.search(r"Grand\s+Total\s*:?\s*([\d.,]+)\s*/\s*([\d.,]+)", text, re.I)
+        if m:
+            try:
+                result.total_obtained = float(m.group(1).replace(",", ""))
+                result.total_max = float(m.group(2).replace(",", ""))
+                if result.total_max:
+                    result.overall_percentage = round((result.total_obtained / result.total_max) * 100, 2)
+            except ValueError:
+                pass
+        elif subjects:
+            result.total_obtained = round(sum(s.total_obtained or 0 for s in subjects), 1)
+            result.total_max = round(sum(s.total_max or 0 for s in subjects), 1)
+            if result.total_max:
+                result.overall_percentage = round((result.total_obtained / result.total_max) * 100, 2)
 
-    def _save_pdf(self, filepath: str) -> bool:
-        try:
-            pdf = self._driver.execute_cdp_cmd("Page.printToPDF", {
-                "printBackground": True,
-                "preferCSSPageSize": True,
-            })
-            with open(filepath, "wb") as f:
-                f.write(b64decode(pdf["data"]))
-            return True
-        except Exception:
-            return False
+        m = re.search(r"Result\s*:?\s*([A-Z][A-Za-z0-9\s\-/]{2,40})", text)
+        if m:
+            raw_result = _clean(m.group(1)).split("Disclaimer")[0].strip()
+            result.result_status = raw_result
+            grade = re.search(r"GR[-\s]*([0-9]+)", raw_result, re.I)
+            if "pass" in raw_result.lower():
+                result.division = f"Grade {grade.group(1)}" if grade else "Pass"
+            elif "fail" in raw_result.lower() or "reappear" in raw_result.lower():
+                result.division = "Fail"
+        elif subjects:
+            result.result_status = "PASS" if all(s.status == "PASS" for s in subjects) else "FAIL"
 
-    def _extract_marksheet_data(self) -> Dict[str, Any]:
-        """Extract structured information and subject rows from the rendered page."""
-        data = {
-            "Student_Name": "",
-            "Father_Name": "",
-            "Branch": "",
-            "Institute": "",
-            "Grand_Total": "",
-            "Result": "",
-            "Subjects": []
-        }
-        try:
-            body = self._driver.find_element(By.TAG_NAME, "body").text
-            m_name = re.search(r"STUDENT\s+NAME\s*[:\s]\s*([A-Z\s]+?)(?:\s+FATHER\s+NAME|\n|$)", body, re.IGNORECASE)
-            if m_name:
-                data["Student_Name"] = " ".join(m_name.group(1).split())
+        if not subjects and not result.total_obtained:
+            result.status = "Failed"
+            result.error_message = "The portal page was returned but no paper rows could be read from it."
+            return result
 
-            m_father = re.search(r"FATHER\s+NAME\s*[:\s]\s*([A-Z\s]+?)(?:\s+ENROLLMENT|\n|$)", body, re.IGNORECASE)
-            if m_father:
-                data["Father_Name"] = " ".join(m_father.group(1).split())
+        result.status = "Success"
+        return result
 
-            m_branch = re.search(r"BRANCH\s+NAME\s*[:\s]\s*([^\n]+)", body, re.IGNORECASE)
-            if m_branch:
-                data["Branch"] = " ".join(m_branch.group(1).split())
-
-            m_inst = re.search(r"INSTITUTE\s+NAME\s*[:\s]\s*([^\n]+)", body, re.IGNORECASE)
-            if m_inst:
-                data["Institute"] = " ".join(m_inst.group(1).split())
-
-            m_total = re.search(r"GRAND\s+TOTAL\s*[:\s]\s*([\d\s/]+)", body, re.IGNORECASE)
-            if m_total:
-                data["Grand_Total"] = " ".join(m_total.group(1).split())
-
-            m_result = re.search(r"RESULT\s+([A-Z\s]+?)(?:DISCLAIMER|\n|$)", body, re.IGNORECASE)
-            if m_result:
-                data["Result"] = " ".join(m_result.group(1).split())
-
-            # Attempt to extract subject marks table if present
-            tables = self._driver.find_elements(By.TAG_NAME, "table")
-            for tbl in tables:
-                rows = tbl.find_elements(By.TAG_NAME, "tr")
-                for row in rows:
-                    cols = [c.text.strip() for c in row.find_elements(By.TAG_NAME, "td")]
-                    if len(cols) >= 4 and any(ch.isdigit() for ch in "".join(cols)):
-                        # Typical format: [Code, Subject Name, Max/Theory, Obtained, ...]
-                        code = cols[0] if len(cols[0]) <= 8 else ""
-                        name = cols[1] if code else cols[0]
-                        # Look for numeric marks in columns
-                        nums = []
-                        for val in cols:
-                            try:
-                                nums.append(float(val))
-                            except ValueError:
-                                pass
-                        if nums:
-                            subj = SubjectMarks(
-                                code=code,
-                                name=name,
-                                total_obtained=nums[-1] if nums else None,
-                                total_max=nums[-2] if len(nums) >= 2 else None,
-                                status="PASS"
-                            )
-                            data["Subjects"].append(subj)
-        except Exception:
-            pass
-        return data
+    # --- main entry point ------------------------------------------------
 
     def fetch_result(
         self,
@@ -409,182 +369,112 @@ class BTEUPConnector(BaseConnector):
         options: Dict[str, Any],
         output_dir: str,
     ) -> StudentResult:
-        """Fetch result for one student using Selenium headless browser."""
-        self.initialize()
+        from engine.security import validate_portal_for_connector
+
         enrollment = str(student_data.get("enrollment") or "").strip()
-        raw_dob = student_data.get("dob")
-        dob = self.format_dob(raw_dob)
+        dob = self.format_dob(student_data.get("dob"))
+        target_url = (portal_url or "").strip() or self.default_url
 
         result = StudentResult(
             enrollment=enrollment,
             student_name=str(student_data.get("name") or "").strip(),
-            timestamp=datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            timestamp=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         )
 
         if not enrollment or enrollment.lower() == "nan":
             result.status = "Skipped"
             result.error_message = "Empty enrollment number"
             return result
-
         if not dob:
             result.status = "Skipped"
-            result.error_message = f"Invalid or missing Date of Birth: '{raw_dob}'"
+            result.error_message = "Invalid or missing Date of Birth"
             return result
 
-        base_name = self.safe_filename(enrollment)
-        pdf_path = os.path.join(output_dir, f"{base_name}.pdf")
-
-        # Check existing cache if force_download is not set
-        if not options.get("force_download", False) and os.path.exists(pdf_path) and os.path.getsize(pdf_path) > 1000:
-            result.status = "Cached"
-            result.pdf_path = pdf_path
-            return result
-
-        target_url = portal_url.strip() if portal_url else self.default_url
-
-        from engine.security import validate_portal_for_connector
-
-        # Only official portal domains may be opened by this connector. This is
-        # the last line of defence against a URL that slipped past the API
-        # validation (for example a value restored from an old request).
         allowed, why = validate_portal_for_connector(target_url, self.id)
         if not allowed:
             result.status = "Failed"
             result.error_message = f"Blocked portal URL: {why}"
             return result
 
-        try:
-            self._dismiss_any_alert()
-            self._driver.get(target_url)
+        base_name = self.safe_filename(enrollment)
+        pdf_path = os.path.join(output_dir, f"{base_name}.pdf")
 
-            # A public page can redirect anywhere; re-check where we landed.
-            final_url = ""
+        if not options.get("force_download", False) and os.path.exists(pdf_path) and os.path.getsize(pdf_path) > 1000:
+            result.status = "Cached"
+            result.pdf_path = pdf_path
+            return result
+
+        headers = {
+            "User-Agent": USER_AGENT,
+            "Accept": "text/html,application/xhtml+xml",
+            "Accept-Language": "en-IN,en;q=0.9",
+        }
+
+        last_error = ""
+        for attempt in range(MAX_RETRIES + 1):
             try:
-                final_url = self._driver.current_url or ""
-            except Exception:
-                final_url = ""
-            if final_url:
-                allowed_final, why_final = validate_portal_for_connector(final_url, self.id)
-                if not allowed_final:
-                    result.status = "Failed"
-                    result.error_message = "The portal redirected to a host this connector is not allowed to open."
-                    return result
+                with _REQUEST_GATE:
+                    self._throttle()
+                    session = requests.Session()
+                    session.headers.update(headers)
+                    page = session.get(target_url, timeout=REQUEST_TIMEOUT)
+                    if page.status_code >= 400:
+                        last_error = f"Portal returned HTTP {page.status_code}."
+                        if page.status_code < 500:
+                            break
+                        time.sleep(1.5 * (attempt + 1))
+                        continue
 
-            self._dismiss_datepicker()
+                    payload = {
+                        "__EVENTTARGET": "",
+                        "__EVENTARGUMENT": "",
+                        "txtRollNo": enrollment,
+                        "txt_dob": dob,
+                        "btnSave": "Show Result",
+                    }
+                    payload.update(self._hidden_fields(page.text))
+                    posted = session.post(
+                        target_url,
+                        data=payload,
+                        timeout=REQUEST_TIMEOUT,
+                        headers={"Referer": target_url,
+                                 "Content-Type": "application/x-www-form-urlencoded"},
+                    )
 
-            enrollment_input = self._find_first(self.ENROLLMENT_SELECTORS)
-            if not enrollment_input:
-                enrollment_input = self._find_best_input(self.ENROLLMENT_KEYWORDS, prefer_number=True)
-
-            dob_input = self._find_first(self.DOB_SELECTORS)
-            if not dob_input:
-                dob_input = self._find_best_input(
-                    self.DOB_KEYWORDS, prefer_date=True, exclude=[enrollment_input] if enrollment_input else []
-                )
-
-            submit_button = self._find_first(self.SUBMIT_SELECTORS)
-            if not submit_button:
-                submit_button = self._find_best_submit()
-
-            if not enrollment_input or not dob_input or not submit_button:
-                result.status = "Failed"
-                result.error_message = "Form input elements (Enrollment / DOB / Submit) not found on portal page."
-                return result
-
-            self._set_input_value(enrollment_input, enrollment)
-            self._set_input_value(dob_input, dob)
-            self._dismiss_datepicker()
-
-            time.sleep(0.3)
-
-            if not self._safe_click(submit_button):
-                result.status = "Failed"
-                result.error_message = "Failed to submit result request form."
-                return result
-
-            # Poll for alert or navigation away
-            start_time = time.time()
-            alert_msg = None
-            navigated = False
-
-            while time.time() - start_time < 12:
-                alert_msg = self._dismiss_any_alert()
-                if alert_msg:
-                    break
-                try:
-                    curr_url = self._driver.current_url.lower()
-                    if "rollno.aspx" not in curr_url and (".aspx" in curr_url or "result" in curr_url):
-                        navigated = True
+                if posted.status_code >= 400:
+                    last_error = f"Portal rejected the request with HTTP {posted.status_code}."
+                    if posted.status_code < 500:
                         break
-                except Exception:
-                    alert_msg = self._dismiss_any_alert()
-                    if alert_msg:
-                        break
-                time.sleep(0.2)
+                    time.sleep(1.5 * (attempt + 1))
+                    continue
 
-            if alert_msg:
-                result.status = "Failed"
-                result.error_message = f"Portal returned notice: {alert_msg}"
-                return result
+                parsed = self._parse_result(posted.text, student_data)
+                if parsed.status == "Failed" and "no result" in parsed.error_message.lower():
+                    # A genuine "no record" answer: retrying will not change it.
+                    return parsed
+                if parsed.status == "Failed" and attempt < MAX_RETRIES:
+                    last_error = parsed.error_message
+                    time.sleep(1.5 * (attempt + 1))
+                    continue
 
-            if not navigated:
-                result.status = "Failed"
-                result.error_message = "Request timed out or portal did not navigate to result sheet."
-                return result
+                if parsed.status == "Success" and options.get("download_pdf", True):
+                    try:
+                        os.makedirs(output_dir, exist_ok=True)
+                        from engine.exporter import ResultExporter
+                        ResultExporter.generate_individual_student_pdf(parsed, pdf_path)
+                        if os.path.exists(pdf_path) and os.path.getsize(pdf_path) > 500:
+                            parsed.pdf_path = pdf_path
+                    except Exception:
+                        pass
+                return parsed
 
-            # Wait for readyState
-            try:
-                WebDriverWait(self._driver, 8).until(
-                    lambda d: d.execute_script("return document.readyState") == "complete"
-                )
-            except TimeoutException:
-                pass
+            except requests.Timeout:
+                last_error = "The portal did not respond in time."
+                time.sleep(1.5 * (attempt + 1))
+            except requests.RequestException as exc:
+                last_error = f"Network error while contacting the portal: {exc.__class__.__name__}"
+                time.sleep(1.5 * (attempt + 1))
 
-            time.sleep(0.5)
-
-            # Extract marksheet details
-            extracted = self._extract_marksheet_data()
-            if extracted.get("Student_Name"):
-                result.student_name = extracted["Student_Name"]
-            result.father_name = extracted.get("Father_Name", "")
-            result.branch = extracted.get("Branch", "")
-            result.institute = extracted.get("Institute", "")
-            result.result_status = extracted.get("Result", "PASS")
-            result.subjects = extracted.get("Subjects", [])
-
-            # Grand Total parse
-            raw_gt = extracted.get("Grand_Total", "")
-            if "/" in raw_gt:
-                parts = raw_gt.split("/")
-                try:
-                    result.total_obtained = float(re.sub(r"[^\d.]", "", parts[0]))
-                    result.total_max = float(re.sub(r"[^\d.]", "", parts[1]))
-                    if result.total_max > 0:
-                        result.overall_percentage = round((result.total_obtained / result.total_max) * 100, 2)
-                except Exception:
-                    pass
-
-            # Save PDF marksheet if requested
-            if options.get("download_pdf", True):
-                os.makedirs(output_dir, exist_ok=True)
-                if self._save_pdf(pdf_path):
-                    result.pdf_path = pdf_path
-                else:
-                    # Screenshot fallback
-                    png_path = os.path.join(output_dir, f"{base_name}.png")
-                    self._driver.save_screenshot(png_path)
-                    result.pdf_path = png_path
-
-            result.status = "Success"
-            return result
-
-        except WebDriverException as we:
-            self._dismiss_any_alert()
-            result.status = "Failed"
-            result.error_message = f"Web driver connection error: {str(we)[:120]}"
-            return result
-        except Exception as ex:
-            self._dismiss_any_alert()
-            result.status = "Failed"
-            result.error_message = f"Unexpected processing error: {str(ex)[:120]}"
-            return result
+        result.status = "Failed"
+        result.error_message = last_error or "Could not reach the BTEUP portal."
+        return result

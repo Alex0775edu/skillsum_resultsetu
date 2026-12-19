@@ -15,7 +15,7 @@ class ConnectorRegistry:
     def __init__(self):
         self._connectors: Dict[str, BaseConnector] = {}
         # Register standard connectors
-        self.register(BTEUPConnector(headless=True))
+        self.register(BTEUPConnector())
         self.register(DemoUniversityConnector())
 
     def register(self, connector: BaseConnector) -> None:
