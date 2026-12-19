@@ -163,6 +163,12 @@ class UPMSPConnector(BaseConnector):
         "exam year and roll number; the captcha is read from the page itself."
     )
 
+    server_side = False
+    server_side_note = (
+        "UPMSP's site is behind a Cloudflare bot check that blocks server requests. "
+        "Open results.upmsp.edu.in in your own browser for this board."
+    )
+
     required_fields = [
         {
             "key": "class_level",

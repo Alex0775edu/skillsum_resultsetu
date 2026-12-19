@@ -80,6 +80,11 @@ class BaseConnector(ABC):
         """Display name of the portal/university, e.g. 'Board of Technical Education UP'."""
         pass
 
+    # False when the board's site cannot be queried from a server (Cloudflare
+    # bot check, network filtering); the UI then points the user at the portal.
+    server_side = True
+    server_side_note = ""
+
     @property
     @abstractmethod
     def default_url(self) -> str:

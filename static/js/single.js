@@ -197,6 +197,19 @@
         };
         validated = true;
         showPortalBox(true, data.portal_name, data.description || "Portal connector ready.");
+        const oldNote = document.getElementById("singleServerSideNote");
+        if (oldNote) oldNote.remove();
+        if (data.server_side === false) {
+          const note = document.createElement("div");
+          note.id = "singleServerSideNote";
+          note.className = "portal-status-box unsupported";
+          note.style.display = "flex";
+          note.style.marginTop = "0.6rem";
+          note.innerHTML = "<div>" + icon("alert-triangle") + "</div><div><strong>This board cannot be queried from the server</strong>" +
+            '<div style="font-size:0.85rem;">' + escapeHtml(data.server_side_note || "") +
+            ' <a href="' + escapeHtml(portalUrlInput.value.trim()) + '" target="_blank" rel="noopener">Open the official portal</a></div></div>';
+          statusBox.parentNode.insertBefore(note, statusBox.nextSibling);
+        }
         renderFields(activePortal);
         setStatus("");
         return true;

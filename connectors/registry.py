@@ -48,6 +48,8 @@ class ConnectorRegistry:
                 "default_url": c.default_url,
                 "description": c.description,
                 "required_fields": c.required_fields,
+                "server_side": bool(getattr(c, "server_side", True)),
+                "server_side_note": getattr(c, "server_side_note", ""),
             })
         return portals
 
@@ -97,6 +99,8 @@ class ConnectorRegistry:
                 "portal_name": connector.name,
                 "description": connector.description,
                 "required_fields": connector.required_fields,
+                "server_side": bool(getattr(connector, "server_side", True)),
+                "server_side_note": getattr(connector, "server_side_note", ""),
                 "message": f"Successfully matched with {connector.name} connector."
             }
 

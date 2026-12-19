@@ -127,6 +127,12 @@ class RBSEConnector(BaseConnector):
         "no date of birth or captcha is required."
     )
 
+    server_side = False
+    server_side_note = (
+        "RBSE's server does not answer requests from this hosting network. "
+        "Open rajeduboard.rajasthan.gov.in in your own browser for this board."
+    )
+
     required_fields = [
         {
             "key": "stream",
