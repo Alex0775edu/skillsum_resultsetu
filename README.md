@@ -6,11 +6,11 @@
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-teal.svg)](https://fastapi.tiangolo.com)
 [![Design: Brown & Cream](https://img.shields.io/badge/Design-Brown%20%26%20Cream-654321.svg)]()
-[![Status: Production Ready](https://img.shields.io/badge/Status-Production%20Ready-success.svg)]()
+[![Status: Live](https://img.shields.io/badge/Status-Live-success.svg)]()
 
 **SkillSum ResultSetu** is an independent, free, and open-source academic result processing platform developed by **SkillSum Innovations**, founded by **Aditya Kumar**. It converts tedious manual marksheet queries into an automated bulk extraction pipeline for colleges, polytechnics, department heads, and educational administrators.
 
-**Live app:** <https://skillsumresultsetu.vercel.app/>
+**Live app:** <https://skillsumresultsetu.vercel.app/> (deployed on Vercel; checked working on 20 Dec 2026)
 Official Website: [https://skillsum.in/](https://skillsum.in/)
 
 ---
