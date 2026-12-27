@@ -7,7 +7,7 @@ name: Keep Render service warm
 on:
   schedule:
     # Shortest interval GitHub allows. Scheduled runs can start a few minutes late.
-    - cron: "*/5 * * * *"
+    - cron: "1,6,11,16,21,26,31,36,41,46,51,56 * * * *"
   workflow_dispatch:
 
 permissions:
