@@ -1,0 +1,53 @@
+name: Keep Render service warm
+
+# ResultSetu runs on Render's free tier, which spins the instance down after
+# about 15 minutes without traffic; the first request after that waits 30-60
+# seconds. This workflow pings the health endpoint so the service stays awake.
+
+on:
+  schedule:
+    # Shortest interval GitHub allows. Scheduled runs can start a few minutes late.
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keep-warm
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Ping ResultSetu health endpoint
+        run: |
+          URL="https://skillsum-resultsetu.onrender.com/api/health"
+
+          ping_once() {
+            code=$(curl -sS -o /tmp/health.json -w '%{http_code}' --max-time 90 "$URL") || code="000"
+            echo "health check: HTTP $code"
+            if [ "$code" = "200" ]; then
+              head -c 300 /tmp/health.json
+              echo
+              return 0
+            fi
+            return 1
+          }
+
+          # First pass wakes the instance if it is asleep.
+          for attempt in 1 2 3; do
+            if ping_once; then break; fi
+            sleep 15
+          done
+
+          # Second pass later in the cron window, so a run that starts late
+          # still leaves the service warm for the next one.
+          sleep 240
+
+          if ! ping_once; then
+            echo "::error::ResultSetu health endpoint did not return 200"
+            exit 1
+          fi
