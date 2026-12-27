@@ -10,7 +10,11 @@
 
 **SkillSum ResultSetu** is an independent, free, and open-source academic result processing platform developed by **SkillSum Innovations**, founded by **Aditya Kumar**. It converts tedious manual marksheet queries into an automated bulk extraction pipeline for colleges, polytechnics, department heads, and educational administrators.
 
-**Live app:** [https://skillsumresultsetu.vercel.app](https://skillsumresultsetu.vercel.app)
+**Live app (primary):** [https://skillsum-resultsetu.onrender.com](https://skillsum-resultsetu.onrender.com)
+**Fallback:** [https://skillsumresultsetu.vercel.app](https://skillsumresultsetu.vercel.app)
+The free Render instance sleeps when idle, so the first request after about 15 minutes can take 30-60 seconds to wake.
+
+
 Official Website: [https://skillsum.in/](https://skillsum.in/)
 
 ---
